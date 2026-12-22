@@ -1,7 +1,7 @@
 // Health bars, names, damage numbers and the big meme callouts, on one 2D canvas over the scene.
 import { Hero, type World } from '../engine/world';
 import { crowdHeight } from '../entities/crowd';
-import { TALL } from '../entities/heroFactory';
+import { BIG, TALL } from '../entities/heroFactory';
 import { H } from '../map/terrain';
 import { isTouch, type Stage } from '../scene/setup';
 interface Float { x: number; y: number; z: number; t: number; life: number; text: string; c: string; s: number; vx: number; id: number; n: number }
@@ -14,7 +14,7 @@ export class Overlay {
   draw(w: World, a: number, dt: number, me: Hero | null, team: number, lift: (id: number) => number) {
     const { g, st, k } = this; if (this.w !== st.w || this.h !== st.h) this.size(); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, this.w, this.h); const sc = Math.max(.72, Math.min(1.12, this.h / 820)) / Math.max(.8, st.zoom) * (isTouch ? 1.12 : 1);
     for (const u of w.units) {
-      if (!u.alive || (u.kind === 'core' && u.locked && u.hp >= u.max)) continue; if (u.team !== team && !u.seen[team] && u.kind !== 'tower' && u.kind !== 'core') continue; const x = u.px + (u.x - u.px) * a, z = u.pz + (u.z - u.pz) * a, hero = u instanceof Hero, y = H(x, z) + (hero ? (TALL[u.def0.id] ?? 2.3) + .55 + lift(u.id) : u.kind === 'tower' ? 6.2 : u.kind === 'core' ? 6.8 : (crowdHeight[u.kind === 'boss' ? u.sub : u.sub] ?? 1.6) + .35); const p = st.project(x, y, z); if (p.z > 1 || p.x < -90 || p.x > this.w + 90 || p.y < -40 || p.y > this.h + 40) continue;
+      if (!u.alive || (u.kind === 'core' && u.locked && u.hp >= u.max)) continue; if (u.team !== team && !u.seen[team] && u.kind !== 'tower' && u.kind !== 'core') continue; const x = u.px + (u.x - u.px) * a, z = u.pz + (u.z - u.pz) * a, hero = u instanceof Hero, y = H(x, z) + (hero ? ((TALL[u.def0.id] ?? 2.3) + .3 + lift(u.id)) * BIG : u.kind === 'tower' ? 6.2 : u.kind === 'core' ? 6.8 : (crowdHeight[u.kind === 'boss' ? u.sub : u.sub] ?? 1.6) + .35); const p = st.project(x, y, z); if (p.z > 1 || p.x < -90 || p.x > this.w + 90 || p.y < -40 || p.y > this.h + 40) continue;
       const own = u === me, ally = u.team === team, c = own ? '#4be05a' : u.team === 2 ? '#f0a83a' : ally ? '#38a8ff' : '#f2392e', c2 = own ? '#1c8a2c' : u.team === 2 ? '#9a5a10' : ally ? '#1458a8' : '#8f1310', f = u.hp / u.max; let l = this.lag.get(u.id) ?? f; l = l > f ? Math.max(f, l - dt * .55) : f; this.lag.set(u.id, l);
       if (hero) {
         const W = 88 * sc, Hh = 10 * sc, X = Math.round(p.x - W / 2), Y = Math.round(p.y - Hh); g.fillStyle = 'rgba(8,8,10,.86)'; rr(g, X - 17 * sc, Y - 2 * sc, W + 19 * sc, Hh + 7 * sc, 3 * sc); g.fill(); const tot = Math.max(u.max, u.hp + u.shield), fw = W * u.hp / tot; g.fillStyle = 'rgba(255,240,200,.85)'; g.fillRect(X, Y, W * l * u.max / tot, Hh); const gr = g.createLinearGradient(0, Y, 0, Y + Hh); gr.addColorStop(0, c); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(X, Y, fw, Hh); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(X, Y, fw, Hh * .32); if (u.shield > 1) { g.fillStyle = 'rgba(225,238,255,.9)'; g.fillRect(X + fw, Y, W * u.shield / tot, Hh); }

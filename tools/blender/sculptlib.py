@@ -125,7 +125,7 @@ def material(fin, col, col2=None, paint=()):
     elif fin=='moss':
         g=noise((1,1,1),9,6,.7); f=noise((1,1,1),34,3); c=mix(ramp(g,[(.3,col2 or '#2b4514'),(.55,col),(.75,'#a8c24a')]),ramp(f,[(.3,.55),(.65,1.)]),.7); bump(math_('ADD',g,f),1.,.07); ro=.9
     elif fin=='melon':
-        a=nd('ShaderNodeTexGradient',gradient_type='RADIAL'); r=nd('ShaderNodeMapping'); r.inputs['Rotation'].default_value=(math.pi/2,0,0); L.new(co,r.inputs['Vector']); w=noise((1,1,1),3.4,5,.65); q=math_('ADD',a.outputs[1],math_('MULTIPLY',w,.0)); L.new(r.outputs['Vector'],a.inputs['Vector']); sn=math_('SINE',math_('ADD',math_('MULTIPLY',a.outputs[1],6.2832*11),math_('MULTIPLY',w,9)),0); c=mix(ramp(sn,[(.0,'#1d4a17'),(.42,'#2c6a1f'),(.6,'#8fbf45'),(.9,'#b9d968')]),ramp(noise((1,1,1),14,4),[(.3,.78),(.7,1.)]),.7); ro=.28
+        a=nd('ShaderNodeTexGradient',gradient_type='RADIAL'); r=nd('ShaderNodeMapping'); r.inputs['Rotation'].default_value=(math.pi/2,0,0); L.new(co,r.inputs['Vector']); w=noise((1,1,1),3.4,5,.65); q=math_('ADD',a.outputs[1],math_('MULTIPLY',w,.0)); L.new(r.outputs['Vector'],a.inputs['Vector']); sn=math_('SINE',math_('ADD',math_('MULTIPLY',a.outputs[1],6.2832*11),math_('MULTIPLY',w,3.2)),0); c=mix(ramp(sn,[(.0,'#163c12'),(.3,'#24591a'),(.44,'#7fb23c'),(.9,'#a9cf5a')]),ramp(noise((1,1,1),14,4),[(.3,.78),(.7,1.)]),.7); ro=.28
     elif fin=='peel':
         g=noise((1,1,1),30,2); c=mix(ramp(big,[(.3,col2 or col),(.7,col)]),ramp(g,[(.35,.85),(.6,1.)]),.6); bump(g,.35,.02); ro=.36
     elif fin=='coir':

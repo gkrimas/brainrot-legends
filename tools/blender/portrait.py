@@ -1,7 +1,7 @@
 """python portrait.py <glb dir> <out dir> <ids...>: studio portraits of the finished heroes (transparent PNG, 512 px)."""
 import bpy,sys,os,math,numpy as np
 from mathutils import Vector
-CAM={} # id: (zoom, up, yaw)
+CAM={i:(.86,0,.42) for i in 'bombardino nuclearo gusini piccione dragons garama orcalitos seis7 tralaleritos puggies trippi vaca treaters glorbo plantbros patapim rexino'.split()} # id: (zoom, up, yaw)
 def shot(glb,out,cam=(1,0,.42),size=512):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=glb); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.world=bpy.data.worlds.new('w'); ms=[o for o in s.objects if o.type=='MESH' and len(o.data.vertices)>500]
     bb=np.concatenate([np.array([o.matrix_world@v.co for v in o.data.vertices]) for o in ms]); lo,hi=np.percentile(bb,1,axis=0),np.percentile(bb,99,axis=0); h=hi[2]-lo[2]; w=max(hi[0]-lo[0],(hi[1]-lo[1])*.6); c=(lo+hi)/2; z,up,yaw=cam; at=Vector((c[0],c[1],c[2]+h*(.03+up))); d=max(h*1.2,w*1.12)/z

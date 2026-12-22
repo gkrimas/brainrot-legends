@@ -1,24 +1,24 @@
-import { M, PROPS } from '../map/layout';
+import { M, PROPS, hyp } from '../map/layout';
 const N = M * 2, blocked = new Uint8Array(N * N), BOUND = 56.5, buckets: number[][] = Array.from({ length: N * N }, () => []);
-PROPS.forEach((p, i) => { for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) { const cx = Math.floor(p.x + M) + x, cz = Math.floor(p.z + M) + z; if (cx < 0 || cz < 0 || cx >= N || cz >= N) continue; buckets[cz * N + cx].push(i); if (Math.hypot(cx + .5 - M - p.x, cz + .5 - M - p.z) < p.r + .75) blocked[cz * N + cx] = 1; } });
+PROPS.forEach((p, i) => { for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) { const cx = Math.floor(p.x + M) + x, cz = Math.floor(p.z + M) + z; if (cx < 0 || cz < 0 || cx >= N || cz >= N) continue; buckets[cz * N + cx].push(i); if (hyp(cx + .5 - M - p.x, cz + .5 - M - p.z) < p.r + .75) blocked[cz * N + cx] = 1; } });
 for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (Math.max(Math.abs(x + .5 - M), Math.abs(z + .5 - M)) > BOUND) blocked[z * N + x] = 1;
 const cell = (x: number, z: number) => Math.max(0, Math.min(N - 1, Math.floor(z + M))) * N + Math.max(0, Math.min(N - 1, Math.floor(x + M)));
 /** Pushes a body out of trees, rocks and the map border. */
 export function collide(u: { x: number; z: number }, r = .5) {
   u.x = Math.max(-BOUND, Math.min(BOUND, u.x)); u.z = Math.max(-BOUND, Math.min(BOUND, u.z));
-  for (const i of buckets[cell(u.x, u.z)]) { const p = PROPS[i], dx = u.x - p.x, dz = u.z - p.z, d = Math.hypot(dx, dz), m = p.r + r; if (d < m) { const k = d > .001 ? (m - d) / d : 1; u.x += dx * k; u.z += dz * k; } }
+  for (const i of buckets[cell(u.x, u.z)]) { const p = PROPS[i], dx = u.x - p.x, dz = u.z - p.z, d = hyp(dx, dz), m = p.r + r; if (d < m) { const k = d > .001 ? (m - d) / d : 1; u.x += dx * k; u.z += dz * k; } }
 }
-export function clear(ax: number, az: number, bx: number, bz: number) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .6); for (let i = 1; i <= n; i++) if (blocked[cell(ax + (bx - ax) * i / n, az + (bz - az) * i / n)]) return false; return true; }
+export function clear(ax: number, az: number, bx: number, bz: number) { const d = hyp(bx - ax, bz - az), n = Math.ceil(d / .6); for (let i = 1; i <= n; i++) if (blocked[cell(ax + (bx - ax) * i / n, az + (bz - az) * i / n)]) return false; return true; }
 const g = new Float32Array(N * N), from = new Int32Array(N * N), mark = new Int32Array(N * N); let stamp = 0;
 const heap: number[] = [], hk: number[] = [];
-function push(i: number, k: number) { let c = heap.length; heap.push(i); hk.push(k); while (c) { const p = c - 1 >> 1; if (hk[p] <= hk[c]) break; [heap[p], heap[c]] = [heap[c], heap[p]];[hk[p], hk[c]] = [hk[c], hk[p]]; c = p; } }
-function pop() { const r = heap[0], a = heap.pop()!, k = hk.pop()!; if (heap.length) { heap[0] = a; hk[0] = k; let c = 0; for (; ;) { let m = c; const l = c * 2 + 1; if (l < heap.length && hk[l] < hk[m]) m = l; if (l + 1 < heap.length && hk[l + 1] < hk[m]) m = l + 1; if (m === c) break;[heap[m], heap[c]] = [heap[c], heap[m]];[hk[m], hk[c]] = [hk[c], hk[m]]; c = m; } } return r; }
+function push(i: number, k: number) { let c = heap.length; heap.push(i); hk.push(k); while (c) { const p = c - 1 >> 1; if (hk[p] <= hk[c]) break; const a = heap[p], b = hk[p]; heap[p] = heap[c]; hk[p] = hk[c]; heap[c] = a; hk[c] = b; c = p; } }
+function pop() { const r = heap[0], a = heap.pop()!, k = hk.pop()!; if (heap.length) { heap[0] = a; hk[0] = k; let c = 0; for (; ;) { let m = c; const l = c * 2 + 1; if (l < heap.length && hk[l] < hk[m]) m = l; if (l + 1 < heap.length && hk[l + 1] < hk[m]) m = l + 1; if (m === c) break; const b = heap[m], q = hk[m]; heap[m] = heap[c]; hk[m] = hk[c]; heap[c] = b; hk[c] = q; c = m; } } return r; }
 function openCell(i: number) { if (!blocked[i]) return i; const x = i % N, z = i / N | 0; for (let r = 1; r < 8; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const a = x + dx, b = z + dz; if (a >= 0 && b >= 0 && a < N && b < N && !blocked[b * N + a]) return b * N + a; } return i; }
 /** A* over 1-unit cells, then string pulling. Returns way points as flat [x,z,x,z...]. */
 export function findPath(ax: number, az: number, bx: number, bz: number): number[] {
   if (clear(ax, az, bx, bz)) return [bx, bz];
   const s = openCell(cell(ax, az)), e = openCell(cell(bx, bz)), ex = e % N, ez = e / N | 0; stamp++; heap.length = hk.length = 0; g[s] = 0; mark[s] = stamp; from[s] = -1; push(s, 0); let n = 0, ok = false;
-  while (heap.length && n++ < 9000) { const c = pop(); if (c === e) { ok = true; break; } const x = c % N, z = c / N | 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const a = x + dx, b = z + dz; if (a < 0 || b < 0 || a >= N || b >= N) continue; const i = b * N + a; if (blocked[i] || (dx && dz && (blocked[z * N + a] || blocked[b * N + x]))) continue; const q = g[c] + (dx && dz ? 1.414 : 1); if (mark[i] === stamp && q >= g[i]) continue; mark[i] = stamp; g[i] = q; from[i] = c; push(i, q + Math.hypot(a - ex, b - ez)); } }
+  while (heap.length && n++ < 9000) { const c = pop(); if (c === e) { ok = true; break; } const x = c % N, z = c / N | 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const a = x + dx, b = z + dz; if (a < 0 || b < 0 || a >= N || b >= N) continue; const i = b * N + a; if (blocked[i] || (dx && dz && (blocked[z * N + a] || blocked[b * N + x]))) continue; const q = g[c] + (dx && dz ? 1.414 : 1); if (mark[i] === stamp && q >= g[i]) continue; mark[i] = stamp; g[i] = q; from[i] = c; push(i, q + hyp(a - ex, b - ez) * 1.25); } }
   if (!ok) return [bx, bz];
   const pts: number[] = []; for (let c = e; c !== -1; c = from[c]) pts.unshift(c % N + .5 - M, (c / N | 0) + .5 - M);
   const out: number[] = []; let i = 0, cx = ax, cz = az; const k = pts.length / 2; while (i < k - 1) { let j = Math.min(k - 1, i + 24); while (j > i + 1 && !clear(cx, cz, pts[j * 2], pts[j * 2 + 1])) j--; cx = pts[j * 2]; cz = pts[j * 2 + 1]; out.push(cx, cz); i = j; }

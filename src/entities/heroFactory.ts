@@ -8,6 +8,8 @@ import { heroUniforms, skin, type HeroUniforms } from '../scene/shade';
 type Gait = 'walk' | 'hop' | 'fly' | 'wheel' | 'float' | 'group';
 const GAIT: Record<string, Gait> = { bombardino: 'fly', piccione: 'fly', aipigeon: 'fly', gusini: 'fly', nuclearo: 'float', graipussi: 'float', bulbito: 'wheel', plantbros: 'hop', dragons: 'group', garama: 'group', tralaleritos: 'group', puggies: 'group', orcalitos: 'group', combination: 'walk', bananita: 'hop', chimpanzini: 'walk', skunki: 'walk', mastodontico: 'walk', orcalero: 'walk' };
 export const TALL: Record<string, number> = { mastodontico: 2.7, onipanda: 2.6, cocofanto: 2.45, odin: 2.55, patapim: 2.6, baselerina: 2.6, combination: 2.6, garama: 2.35, dragons: 2.2, tralaleritos: 1.75, puggies: 1.65, orcalitos: 1.75, pengu: 2, seis7: 2.2, plantbros: 2.35, trippi: 2.1, bulbito: 2.2, vaca: 2.6, bombardino: 1.9, nuclearo: 2.3, frigo: 2.55, bananita: 2.25, vampi: 2.15, skunki: 2.2, gusini: 2 };
+/** Heroes stand taller than their collision radius suggests so they read from the MOBA camera */
+export const BIG = 1.42;
 interface B { o: T.Object3D; r: T.Euler; p: T.Vector3 }
 export class Avatar {
   root = new T.Group(); body = new T.Group(); u: HeroUniforms = heroUniforms(); h: number; gait: Gait; phase = Math.random() * 6; run = 0; atkT = 9; atkL = .4; alt = false; castK = 0; castT = 9; castType = ''; hitT = 9; deadT = -1; dance = 0; yaw = 0; lean = 0; lift = 0; private b: Record<string, B> = {}; private spins: B[] = []; private tent: B[] = []; private mem: B[] = []; meshes: T.Mesh[] = []; private legsN = 0; private vy = 0; private lastYaw = 0;

@@ -5,7 +5,7 @@ import { M } from '../map/layout';
 import { FN, U, fogData, fogTex } from './shade';
 export type Quality = 'low' | 'mid' | 'high';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
-const V = T.Vector3, day = { sun: new T.Color('#ffe9c2'), sunI: 3.1, sky: new T.Color('#b9d7ff'), gnd: new T.Color('#6a7a4a'), hemi: 1.05, fog: new T.Color('#8fb7c4'), dir: new V(-.52, 1, .42) }, night = { sun: new T.Color('#7fa4ff'), sunI: 1.45, sky: new T.Color('#4458a8'), gnd: new T.Color('#2a2440'), hemi: 1.0, fog: new T.Color('#141c3c'), dir: new V(.45, 1, .35) };
+const V = T.Vector3, day = { sun: new T.Color('#ffe9c2'), sunI: 2.65, sky: new T.Color('#b9d7ff'), gnd: new T.Color('#6a7a4a'), hemi: 1.05, fog: new T.Color('#8fb7c4'), dir: new V(-.52, 1, .42) }, night = { sun: new T.Color('#7fa4ff'), sunI: 1.45, sky: new T.Color('#4458a8'), gnd: new T.Color('#2a2440'), hemi: 1.0, fog: new T.Color('#141c3c'), dir: new V(.45, 1, .35) };
 export class Stage {
   r: T.WebGLRenderer; scene = new T.Scene(); cam = new T.PerspectiveCamera(38, 1, 1, 260); sun = new T.DirectionalLight(); hemi = new T.HemisphereLight(); q: Quality; w = 1; h = 1; dpr = 1;
   focus = new V(-55, 0, 55); look = new V(-55, 0, 55); locked = true; zoom = 1; shakeT = 0; shakeV = 0; night = 0; pitch = 52 * Math.PI / 180; yaw = 0; reduce = false; hurt = 0; dead = 0;
@@ -55,8 +55,8 @@ class Post {
     this.out = m(`varying vec2 v;uniform sampler2D t,b;uniform float n,hurt,dead,asp;uniform vec2 p;
 vec3 aces(vec3 x){const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=A*(x/.62);vec3 a=x*(x+.0245786)-.000090537,c=x*(.983729*x+.4329510)+.238081;return clamp(B*(a/c),0.,1.);}
 void main(){vec3 c=texture2D(t,v).rgb;vec3 e=(texture2D(t,v+vec2(p.x,0.)).rgb+texture2D(t,v-vec2(p.x,0.)).rgb+texture2D(t,v+vec2(0.,p.y)).rgb+texture2D(t,v-vec2(0.,p.y)).rgb)*.25;c=max(c+(c-min(e,c*3.+.1))*.28,0.);c+=texture2D(b,v).rgb*(.55+.35*n);
-c=aces(c*1.04);float l=dot(c,vec3(.3,.59,.11));vec3 sh=mix(vec3(.96,1.,1.07),vec3(.88,.96,1.18),n),hi=mix(vec3(1.05,1.01,.94),vec3(.98,1.,1.06),n);c*=mix(sh,hi,smoothstep(.05,.75,l));c=mix(vec3(l),c,mix(1.16,1.08,n)*(1.-dead*.85));c=mix(c,c*c*(3.-2.*c),.22);
-vec2 q=(v-.5)*vec2(min(asp,1.6),1.);float d=dot(q,q);c*=1.-smoothstep(.16,.95,d)*.62;c=mix(c,vec3(.55,.02,.02),hurt*smoothstep(.12,.7,d)*.6);
+c=aces(c*1.04);float l=dot(c,vec3(.3,.59,.11));vec3 sh=mix(vec3(.96,1.,1.07),vec3(.88,.96,1.18),n),hi=mix(vec3(1.05,1.01,.94),vec3(.98,1.,1.06),n);c*=mix(sh,hi,smoothstep(.05,.75,l));c=mix(vec3(l),c,mix(1.04,1.04,n)*(1.-dead*.85));c=mix(c,c*c*(3.-2.*c),.22);
+vec2 q=(v-.5)*vec2(min(asp,1.6),1.);float d=dot(q,q);c*=1.-smoothstep(.16,.95,d)*.62;c=mix(c,vec3(.55,.02,.02),hurt*smoothstep(.16,.8,d)*.42);
 c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.,1.);}`, { t: { value: this.a.texture }, b: { value: this.mips[0].texture }, n: { value: 0 }, hurt: { value: 0 }, dead: { value: 0 }, asp: { value: 1 }, p: { value: new T.Vector2() } });
   }
   size(w: number, h: number) { this.a.setSize(w, h); this.out.uniforms.p.value.set(1 / w, 1 / h); this.out.uniforms.asp.value = w / h; let k = 2; for (const m of this.mips) { m.setSize(Math.max(2, Math.ceil(w / k)), Math.max(2, Math.ceil(h / k))); k *= 2; } }

@@ -1,0 +1,9 @@
+// node tools/icons.mjs <png dir>: puts the rendered items on a painted plate and writes public/items/*.webp
+import sharp from 'sharp'; import fs from 'fs';
+const src = process.argv[2], C = { tenis: '#2f8fe0', taco: '#e07a2a', helice: '#e0452a', katana: '#e8963a', bigode: '#d8302a', machado: '#e86a2a', anel: '#8a5aff', cristal: '#d84aff', grimorio: '#3fc85a', casco: '#8ab83a', geladeira: '#3ab8f0', colete: '#4a9a7a' }; fs.mkdirSync('public/items', { recursive: true });
+for (const id in C) {
+  const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><radialGradient id="g" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="${C[id]}"/><stop offset=".45" stop-color="${C[id]}" stop-opacity=".45"/><stop offset="1" stop-color="#0c080e"/></radialGradient></defs><rect width="160" height="160" fill="#120c16"/><rect width="160" height="160" fill="url(#g)"/>${Array.from({ length: 12 }, (_, i) => `<path d="M80 68 L${80 + 160 * Math.sin(i * .5236)} ${68 + 160 * Math.cos(i * .5236)} L${80 + 160 * Math.sin(i * .5236 + .2)} ${68 + 160 * Math.cos(i * .5236 + .2)}Z" fill="#fff" opacity=".07"/>`).join('')}</svg>`);
+  const im = await sharp(`${src}/${id}.png`).trim().resize(140, 140, { fit: 'inside' }).modulate({ saturation: 1.45, brightness: .9 }).linear([1.18, 1.18, 1.18, 1], [-18, -18, -18, 0]).toBuffer({ resolveWithObject: true }), x = Math.round((160 - im.info.width) / 2), y = Math.round((160 - im.info.height) / 2);
+  const sh = await sharp(im.data).ensureAlpha().linear([0, 0, 0, .6], [0, 0, 0, 0]).extend({ top: y, bottom: 160 - y - im.info.height, left: x, right: 160 - x - im.info.width, background: '#0000' }).blur(5).toBuffer();
+  await sharp(bg).composite([{ input: sh, left: 0, top: 0 }, { input: im.data, left: x, top: y }]).webp({ quality: 86 }).toFile(`public/items/${id}.webp`);
+}

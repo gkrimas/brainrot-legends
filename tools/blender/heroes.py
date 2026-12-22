@@ -1,5 +1,6 @@
 import sys,os,time,math; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from sculptlib import *
+from sculptlib import _on
 def plane(col,col2,roundel,span=2.5,jet=False,y=2.0):
     G(col,[C(0,y,-.7,0,y+.08,-2.0,.5,.3),C(0,y+.08,-2.0,0,y+.14,-2.95,.3,.13)],'plane',.1,.04,col2=col2)
     w=[dict(B(1.45,y+.02,-.35,span-1.05,.075,.52,.07,(0,.12,.05),taper=.45)),B(.5,y,-.3,.5,.13,.62,.12)]; G(col,Mi(*w),'plane',.14,.035,col2=col2); G(col,Mi(B(.62,y+.16,-2.75,.55,.04,.27,.035,(0,.2,0),taper=.4)),'plane',.04,.03,col2=col2); G(col,[B(0,y+.62,-2.78,.045,.55,.28,.04,(-.35,0,0))],'plane',.05,.03,col2=col2)
