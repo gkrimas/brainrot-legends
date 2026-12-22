@@ -28,6 +28,10 @@ npm run dev
 | Loja, compra rápida, placar | P, 1 e 2, Tab | botão de ouro, cartões, ícone |
 | Câmera, dancinha | Y, T | ícone |
 
+## Equilíbrio
+
+Medido em 900 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 50,3% de vitórias, heróis entre 42% e 60% (cerca de 180 partidas cada, então 3,7 pontos de desvio são só sorte), duração mediana de 12 minutos. Entre bots, a equipe do jogador vence 85% no Noob, 73% no Sigma e 42% no Aura infinita (48 partidas por nível).
+
 ## Código
 
 - `src/engine/`: simulação (30 passos por segundo, com semente), caminhos e laço principal
