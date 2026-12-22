@@ -94,7 +94,7 @@ def material(fin, col, col2=None):
         c=mix(mix(ramp(big,[(.3,col2 or '#4c5442'),(.7,col)]),ramp(e,[(0,'#3a3b30'),(1,'#ffffff')]),.75),ramp(g,[(.3,.62),(.7,1.)]),.7); bump(math_('ADD',e,math_('MULTIPLY',g,.5)),.85,.05); ro=.55
     elif fin=='wood':
         g=noise((3.2,3.2,.42),2.2,6,.62,1.6); f=noise((26,26,1.6),1.5,4); w=nd('ShaderNodeTexWave',wave_type='BANDS',bands_direction='X',i_Scale=1.7,i_Distortion=9,i_Detail=3); L.new(mp((1.5,1.5,.28)),w.inputs['Vector']); h=math_('ADD',math_('MULTIPLY',w.outputs[1],.55),math_('MULTIPLY',g,.6))
-        c=mix(ramp(h,[(.25,col2 or '#3d1d0b'),(.52,col),(.85,'#c98a4a')]),ramp(f,[(.3,.55),(.65,1.)]),.7); bump(math_('ADD',h,math_('MULTIPLY',f,.35)),.7,.045); ro=.36
+        c=mix(ramp(h,[(.18,col2 or '#3d1d0b'),(.42,col),(.95,'#b5713a')]),ramp(f,[(.3,.68),(.65,1.)]),.7); bump(math_('ADD',h,math_('MULTIPLY',f,.35)),.4,.03); ro=.36
     elif fin=='plane':
         b=nd('ShaderNodeTexBrick',i_Scale=1,i_Mortar_Size=.012,i_Brick_Width=.55,i_Row_Height=.34); L.new(mp((1,1,1)),b.inputs['Vector']); ln=b.outputs[1]; s=noise((1,1,1),7,8,.7); g=noise((2,9,2),1.4,5)
         c=mix(mix(ramp(big,[(.3,col2 or col),(.7,col)]),'#b9bab2',ramp(s,[(.6,0.),(.72,.75)]),'MIX'),ramp(g,[(.3,.6),(.62,1.)]),.7); c=mix(c,'#23231f',math_('MULTIPLY',ln,.8),'MIX'); bump(math_('MULTIPLY',ln,-1.),.6,.02); ro=.44; me=.45
