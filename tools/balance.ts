@@ -4,16 +4,17 @@ import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { TUNE } from '../src/data/balance';
+import { BUILDS } from '../src/data/items';
 import { ROSTER, type Role } from '../src/data/roster50';
 import { rng } from '../src/map/layout';
 import { World } from '../src/engine/world';
 import { thinkAll, makeBots } from '../src/ai/laneBots';
 const ROLES: Role[] = ['EXP', 'Mid', 'Gold', 'Selva', 'Roamer'];
-interface Res { win: number; t: number; a: string[]; b: string[]; k: number; towers: number; lvl: number; stat: Record<string, number[]> }
+interface Res { win: number; t: number; a: string[]; b: string[]; k: number; towers: number; lvl: number; stat: Record<string, number[]>; plans: [string, number][] }
 function match(seed: number): Res {
   const R = rng(seed * 7919 + 13), a: string[] = [], b: string[] = []; for (const r of ROLES) { const p = ROSTER.filter(h => h.role === r), i = Math.floor(R() * p.length); let j = Math.floor(R() * (p.length - 1)); if (j >= i) j++; a.push(p[i].id); b.push(p[j].id); }
   const w = new World([...a.map(id => ({ id, team: 0 })), ...b.map(id => ({ id, team: 1 }))], seed), bots = makeBots(w, null); w.quiet = true; while (w.over < 0 && w.t < 1800) { thinkAll(bots, w); w.update(); w.ev.length = 0; }
-  const stat: Record<string, number[]> = {}; for (const h of w.heroes) stat[h.def0.id + '|' + h.role] = [h.kills, h.deaths, h.assists, h.dmgDone, h.earned / w.t * 60]; const hp = (t: number) => w.towers.filter(o => o.team === t && o.alive).length; return { win: w.over >= 0 ? w.over : hp(0) >= hp(1) ? 0 : 1, t: w.t, a, b, k: w.score[0] + w.score[1], towers: 18 - hp(0) - hp(1), lvl: w.heroes.reduce((s, h) => s + h.lvl, 0) / 10, stat };
+  const over = w.over, plans = w.heroes.map(h => [h.role + BUILDS[h.role].findIndex(b => b[1] === h.build[1] && b[0] === h.build[0]), +(h.team === over)] as [string, number]); const stat: Record<string, number[]> = {}; for (const h of w.heroes) stat[h.def0.id + '|' + h.role] = [h.kills, h.deaths, h.assists, h.dmgDone, h.earned / w.t * 60]; const hp = (t: number) => w.towers.filter(o => o.team === t && o.alive).length; return { win: w.over >= 0 ? w.over : hp(0) >= hp(1) ? 0 : 1, t: w.t, a, b, k: w.score[0] + w.score[1], towers: 18 - hp(0) - hp(1), lvl: w.heroes.reduce((s, h) => s + h.lvl, 0) / 10, stat, plans };
 }
 if (!isMainThread) { Object.assign(TUNE, workerData.tune); const out: Res[] = []; for (const s of workerData.seeds) out.push(match(s)); parentPort!.postMessage(out); }
 else {
@@ -25,6 +26,7 @@ else {
     const wr = ROSTER.map(h => ({ id: h.id, role: h.role, w: g[h.id][0] / Math.max(1, g[h.id][1]), n: g[h.id][1], th: th[h.id] })).sort((a, b) => b.w - a.w), T = res.map(m => m.t / 60).sort((a, b) => a - b), av = (f: (m: Res) => number) => res.reduce((s, m) => s + f(m), 0) / res.length;
     console.log(`round ${r + 1}: ${N} matches in ${((Date.now() - t0) / 1000).toFixed(0)}s | blue ${(100 * (1 - av(m => m.win))).toFixed(1)}% | minutes p10/50/90 ${[.1, .5, .9].map(q => T[Math.floor(q * (T.length - 1))].toFixed(1)).join('/')} | unfinished ${res.filter(m => m.t >= 1800).length} | kills ${av(m => m.k).toFixed(1)} | towers ${av(m => m.towers).toFixed(1)} | level ${av(m => m.lvl).toFixed(1)}`);
     console.log('  win% range', (wr[wr.length - 1].w * 100).toFixed(0), '-', (wr[0].w * 100).toFixed(0), '| spread sd', (Math.sqrt(wr.reduce((s, h) => s + (h.w - .5) ** 2, 0) / wr.length) * 100).toFixed(1), '| sampling sd', (50 / Math.sqrt(N / 5)).toFixed(1), '| top', wr.slice(0, 5).map(h => h.id + ' ' + (h.w * 100).toFixed(0)).join(', '), '| bottom', wr.slice(-5).map(h => h.id + ' ' + (h.w * 100).toFixed(0)).join(', '));
+    if (r === rounds - 1) for (const role of ROLES) console.log('  ' + role.padEnd(7), 'win% by build', [0, 1, 2].map(p => { let n = 0, v = 0; for (const m of res) for (const [k, won] of m.plans) if (k === role + p) { n++; v += won; } return `${(v / n * 100).toFixed(0)} (${n})`; }).join('  '));
     if (r === rounds - 1) for (const role of ROLES) { const s = [0, 0, 0, 0, 0]; let n = 0; for (const m of res) for (const k in m.stat) if (k.endsWith('|' + role)) { m.stat[k].forEach((v, i) => s[i] += v); n++; } console.log('  ' + role.padEnd(7), 'KDA', s.slice(0, 3).map(v => (v / n).toFixed(1)).join('/'), 'damage', (s[3] / n).toFixed(0), 'gold/min', (s[4] / n).toFixed(0)); }
     if (process.argv.includes('--tune')) {
       // Every match ever played by this engine counts: a hero's strength is c + K ln(multiplier), K shared by the role. Pooling the rounds keeps the numbers from bouncing around on noise.

@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 const loader = new GLTFLoader(); loader.register(p => { (p as any).textureLoader = new T.TextureLoader((p as any).options.manager); return { name: 'img-textures' } as any; });
-const cache = new Map<string, Promise<GLTF>>(), base = './';
+const cache = new Map<string, Promise<GLTF>>();
+export const base = './';
 export const model = (id: string) => { let p = cache.get(id); if (!p) { p = retry(() => loader.loadAsync(`${base}models/${id}.glb`)); p.catch(() => cache.delete(id)); cache.set(id, p); } return p; };
 /** Frees the GPU memory of cached models that `drop` selects */
 export function release(drop: (id: string) => boolean) { for (const [id, p] of cache) if (drop(id)) { cache.delete(id); p.then(g => g.scene.traverse(o => { const m = o as T.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as T.MeshStandardMaterial; for (const t of [k.map, k.normalMap, k.roughnessMap, k.metalnessMap, k.aoMap, k.emissiveMap]) t?.dispose(); k.dispose(); }), () => { }); } }

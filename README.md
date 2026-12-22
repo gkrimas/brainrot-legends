@@ -18,7 +18,8 @@ npm run dev
 - **Data centers**: a base de cada lado é um data center de IA com nomes de paródia, ocidentais no azul e chinesas no vermelho.
 - **Tropas** próprias de cada lado: crianças de olhos arregalados no celular contra bonecos de bloco sem skin, com magos e catapultas.
 - **Monstros com golpes**: todo golpe é avisado no chão e pede uma resposta: sair, chegar perto, sair da frente, não parar ou ficar parado. No brilho dourado, atacar dá *parry*: o monstro fica tonto e leva 35% a mais de dano.
-- **Loja** com 80 itens em árvores de construção, três rotas recomendadas por função, compra rápida e venda.
+- **Loja** com 80 itens em árvores de construção, aberta em qualquer lugar do mapa. Antes da partida você escolhe uma de três builds da função (uma já vem recomendada para o herói) ou monta a sua.
+- **Narrador** com a voz italiana dos vídeos de brainrot: apresenta cada um dos 50 heróis com uma rima e grita os abates.
 - **Torres** que batem cada vez mais forte em quem entra sozinho. Sigma Crab a partir de 1:15, Gigachad Titan por volta de 5:20.
 - **Dia e noite**: à noite os heróis enxergam menos.
 
@@ -47,8 +48,10 @@ Medido em 900 partidas de bot contra bot, com sementes que não foram usadas no 
 - `src/ui/`, `src/input/`, `src/audio/`: telas, controles e som sintetizado
 - `tools/blender/`: scripts que esculpem, texturizam e exportam tudo (`pip install bpy scikit-image`)
 - `tools/pack.mjs`: compacta os modelos para a web; `npm run sheets`: refaz os ícones de habilidades e itens
+- `npm run voice`: grava as falas de `src/data/voice.ts` em `public/voice` (precisa de ffmpeg e de `ELEVENLABS_API_KEY`)
+- `npm run builds`: calcula a build recomendada de cada herói
 - `npm run beasts`: confere que a resposta certa evita todo o dano de cada golpe de monstro
 - `npm run dano`: dano de cada herói por função e nível
 - `npm run balance`: joga partidas de bot contra bot e mostra as taxas de vitória; com `-- --tune` ajusta `src/data/balance.ts`
 
-O ranking e os nomes das habilidades vêm de brainrotcharacters.net (`docs/leaderboard-2026-12-21.tsv`). Projeto de fã: os personagens pertencem aos seus criadores.
+O ranking e os nomes das habilidades vêm de brainrotcharacters.net (`docs/leaderboard-2026-12-21.tsv`). Voz do narrador gerada com [elevenlabs.io](https://elevenlabs.io) no plano gratuito, para uso não comercial. Projeto de fã: os personagens pertencem aos seus criadores.

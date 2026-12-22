@@ -1,5 +1,7 @@
-// All sound is synthesized: no audio files. Effects, a phonk-flavoured beat that wakes up in fights, and the announcer voice.
+// Effects and a phonk-flavoured beat that wakes up in fights, all synthesized; only the narrator is recorded.
 import type { Clan } from '../data/roster50';
+import { VOICE } from '../data/voice';
+import { base } from '../scene/assets';
 type N = 'hit' | 'crit' | 'shoot' | 'swing' | 'boom' | 'bigboom' | 'gold' | 'buy' | 'lvl' | 'click' | 'die' | 'kill' | 'tower' | 'recall' | 'heal' | 'spell' | 'deny' | 'win' | 'lose' | 'horn' | 'ult' | 'warn' | 'flash' | 'parry';
 export class Sfx {
   ctx: AudioContext | null = null; out!: GainNode; mus!: GainNode; vol = .7; music = .45; voice = true; heat = 0; night = 0; private rev!: ConvolverNode; private last: Record<string, number> = {}; private nx = 0; private step = 0; private noiseB!: AudioBuffer; playing = false; private shaper!: WaveShaperNode;
@@ -32,7 +34,17 @@ export class Sfx {
     else if (is(/leaf|seed|garden|petal|smoke|feather|wind|tornado|fan|heal|heart|speed|sheet|ghost|stink/)) { Z(900 * r, 3200, .3, .24 * v, 1.2, 'bandpass', 0, true, pan); T(440 * r, 760 * r, .26, .1 * v, 'sine', .02, true, pan); }
     else { T(150 * r, 38, .32, .5 * v, 'sine', 0, true, pan); Z(1000 * r, 130, .3, .38 * v, .6, 'lowpass', 0, true, pan); }
   }
-  say(text: string, lang = 'pt-BR', pitch = .72, rate = 1.02) { if (!this.voice || this.vol <= 0) return; try { const s = window.speechSynthesis; if (!s) return; if (s.speaking) s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang; const vs = s.getVoices(), v = vs.find(v => v.lang === lang) ?? vs.find(v => v.lang.slice(0, 2) === lang.slice(0, 2)); if (v) u.voice = v; u.pitch = pitch; u.rate = rate; u.volume = Math.min(1, this.vol * 1.1); s.speak(u); } catch { /* no voices on this device */ } }
+  /** The narrator: recorded clips from public/voice, played one after another from a single player (phones only trust the one that was started by a touch). */
+  private mouth: HTMLAudioElement | null = null; private line: string[] = []; private talking = false; private mute = false;
+  /** Says each clip in turn. A newer call replaces whatever was still waiting; `now` also cuts the current one. */
+  narrate(keys: string[], now = false) { if (!this.voice || this.vol <= 0) return; this.line = keys; if (now || !this.talking) this.next(); }
+  hush() { this.line = []; this.talking = false; this.mouth?.pause(); try { speechSynthesis.cancel(); } catch { /* none here */ } }
+  private next() {
+    const k = this.line.shift(); if (!k) { this.talking = false; return; } this.talking = true; const go = () => { if (a.dataset.k === k) this.next(); }; const a = this.mouth ??= new Audio(); a.dataset.k = k; a.volume = Math.min(1, this.vol * 1.25); a.onended = go;
+    if (this.mute) { this.robot(VOICE[k], go); return; } const url = `${base}voice/${k}.mp3`, lost = () => { if (a.dataset.k === k) { this.mute = true; this.robot(VOICE[k], go); } }; a.onerror = () => { a.onerror = lost; /* some hosts only hand files over to fetch */ fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { if (a.dataset.k !== k) return; a.src = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); return a.play(); }).catch(lost); }; a.src = url; a.play().catch(e => { if (a.dataset.k === k && e?.name === 'NotAllowedError') this.talking = false; });
+  }
+  /** Without the recordings: the device's own Italian voice, a man's if there is one */
+  private robot(text: string, done: () => void) { try { const s = window.speechSynthesis; if (!s) { done(); return; } s.cancel(); const u = new SpeechSynthesisUtterance(text), it = s.getVoices().filter(v => /^it/i.test(v.lang)); u.lang = 'it-IT'; const v = it.find(v => /diego|cosimo|luca|giuseppe|gianni|benigno|calimero|giorgio|rocko|reed|eddy|male/i.test(v.name)) ?? it[0]; if (v) u.voice = v; u.pitch = .7; u.rate = 1.04; u.volume = Math.min(1, this.vol * 1.1); u.onend = u.onerror = done; s.speak(u); } catch { done(); } }
   /** Beat scheduler: call every frame while the match runs */
   beat(dt: number, on: boolean) {
     const c = this.ctx; this.heat = Math.max(0, this.heat - dt * .09); if (!c || c.state !== 'running' || !on || this.music <= 0) { this.nx = 0; return; } const bpm = 128, s16 = 60 / bpm / 4; if (this.nx < c.currentTime - .2) this.nx = c.currentTime + .05; while (this.nx < c.currentTime + .14) { this.note(this.step++, this.nx, this.heat, s16); this.nx += s16; }
