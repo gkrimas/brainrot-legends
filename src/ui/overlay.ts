@@ -3,6 +3,7 @@ import { Hero, type World } from '../engine/world';
 import { crowdHeight } from '../entities/crowd';
 import { BIG, TALL } from '../entities/heroFactory';
 import { H } from '../map/terrain';
+import { SPAWN } from '../map/layout';
 import { isTouch, type Stage } from '../scene/setup';
 interface Float { x: number; y: number; z: number; t: number; life: number; text: string; c: string; s: number; vx: number; id: number; n: number }
 export class Overlay {
@@ -23,6 +24,7 @@ export class Overlay {
         if (u.recall > 0) { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(X, Y + Hh + 7 * sc, W, 4 * sc); g.fillStyle = '#5ad8ff'; g.fillRect(X, Y + Hh + 7 * sc, W * (1 - u.recall / 6), 4 * sc); }
       } else { const big = u.kind !== 'minion', W = (u.kind === 'boss' ? 150 : u.kind === 'tower' || u.kind === 'core' ? 104 : big ? 62 : 34) * sc, Hh = (u.kind === 'minion' ? 4 : u.kind === 'camp' ? 6 : 9) * sc, X = p.x - W / 2, Y = p.y; if (u.kind === 'camp' && f >= 1) continue; g.fillStyle = 'rgba(8,8,10,.82)'; g.fillRect(X - 1.5, Y - 1.5, W + 3, Hh + 3); g.fillStyle = 'rgba(255,240,200,.8)'; g.fillRect(X, Y, W * l, Hh); g.fillStyle = c; g.fillRect(X, Y, W * f, Hh); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X, Y, W * f, Hh * .35); if (u.locked && u.team !== team) { g.font = `700 ${11 * sc}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#e8d8b0'; g.fillText('BLOQUEADA', p.x, Y - 7 * sc); } if (u.kind === 'boss') { g.font = `700 ${13 * sc}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; const n = u.sub === 'lord' ? 'GIGACHAD TITAN' : 'SIGMA CRAB'; g.strokeText(n, p.x, Y - 8 * sc); g.fillStyle = '#ffe28a'; g.fillText(n, p.x, Y - 8 * sc); } }
     }
+    if (me) { const f = SPAWN[team], p = st.project(f[0], H(f[0], f[1]) + .4, f[1] + 5.4); if (p.z < 1 && p.x > -200 && p.x < this.w + 200 && p.y > 0 && p.y < this.h) { g.font = `400 ${21 * sc}px Anton,Impact,sans-serif`; g.textAlign = 'center'; g.lineWidth = 5 * sc; g.strokeStyle = 'rgba(8,20,4,.75)'; g.strokeText('TOUCH GRASS ZONE', p.x, p.y); g.fillStyle = '#b6ff8a'; g.fillText('TOUCH GRASS ZONE', p.x, p.y); } }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (let i = this.fl.length - 1; i >= 0; i--) { const f = this.fl[i]; f.t += dt; const q = f.t / f.life; if (q >= 1) { this.fl.splice(i, 1); continue; } const p = st.project(f.x, f.y, f.z); if (p.z > 1) continue; const s = f.s * sc * (q < .14 ? .6 + q / .14 * .75 : 1.35 - Math.min(.35, (q - .14) * 1.6)); g.globalAlpha = Math.min(1, (1 - q) * 2.4); g.font = `400 ${s}px Anton,Impact,sans-serif`; g.lineWidth = s * .2; g.strokeStyle = 'rgba(10,6,4,.92)'; const X = p.x + f.vx * q, Y = p.y - 52 * sc * (1 - (1 - q) ** 2); g.strokeText(f.text, X, Y); g.fillStyle = f.c; g.fillText(f.text, X, Y); } g.globalAlpha = 1; if (this.lag.size > 400) this.lag.clear();
   }
 }

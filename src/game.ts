@@ -5,7 +5,7 @@ import { HERO, ROSTER, type HeroDef, type Role } from './data/roster50';
 import { Hero, World, type Ev, type Spell, type Unit } from './engine/world';
 import { Loop } from './engine/loop';
 import { Arena } from './map/arena5v5';
-import { CORE, rng } from './map/layout';
+import { CORE, SPAWN, rng } from './map/layout';
 import { H } from './map/terrain';
 import { Stage, fogOfWar, isTouch, type Quality } from './scene/setup';
 import { U } from './scene/shade';
@@ -98,6 +98,7 @@ export class Game {
     this.arena.update(w, t, dt); this.crowd.update(w, a, dt, team); const D = this.fx.d;
     for (const u of w.units) { if (u.kind !== 'minion' && u.kind !== 'camp' && u.kind !== 'boss') continue; if (!u.alive || !(u.team === team || u.seen[team])) continue; const x = u.px + (u.x - u.px) * a, z = u.pz + (u.z - u.pz) * a, r = u.r * 1.5; if (st.q !== 'high') D.put(0, x, z, r, r, 0, '#000', .9); }
     for (const h of w.heroes) this.hero(h, a, dt, t, team);
+    if (m) { const g = SPAWN[team]; if (Math.hypot(m.x - g[0], m.z - g[1]) < 30) { D.put(7, g[0], g[1], 5, 5, t * .15, '#5fd84a', .38); D.put(6, g[0], g[1], 8.5, 8.5, 0, '#8dff6a', .3); if (Math.random() < dt * 16) { const q = Math.random() * 6.28, r = Math.random() * 7; this.fx.p.add(Math.random() < .5 ? S.leaf : S.heart, g[0] + Math.sin(q) * r, H(g[0], g[1]) + .2, g[1] + Math.cos(q) * r, { v: [0, 1.6, 0], life: 1.5, s: .45, c: '#8dff6a', rot: Math.random() * 6 }); } } }
     if (m) { for (const u of [...w.towers, ...w.cores]) { if (!u.alive || u.team === team || (u.locked)) continue; const d = Math.hypot(u.x - m.x, u.z - m.z); if (d < u.range + 7) { const on = u.tgt === m; D.put(6, u.x, u.z, u.range + .8, u.range + .8, t * .1, on ? '#ff2a1a' : '#ffb04a', on ? 1 : .5); if (on) D.put(8, m.x, m.z, 1.5, 1.5, 0, '#ff2a1a', .9); } } const c = this.ctl; if (c.aim && m.alive) { if (c.aim.i < 3) this.fx.aim(m, m.def0.kit[c.aim.i], c.aim.x, c.aim.z); else D.put(6, m.x, m.z, 5.5, 5.5, 0, '#8ad8ff', .8); if (c.aim.cancel) D.put(6, m.x, m.z, 1.4, 1.4, 0, '#ff3a2a', 1); } const tg = m.wish?.alive ? m.wish : c.hover; if (tg) D.put(8, tg.x, tg.z, tg.r + .7, tg.r + .7, 0, '#ff4a3a', .95); if (m.hold && m.alive) D.put(6, m.x, m.z, m.range + .5, m.range + .5, 0, '#ffffff', .3); sfx.night = w.night; }
     this.fx.world(w, a, dt, team); this.fx.ambient(st.look.x, st.look.z, dt); this.fx.d.flush(dt); this.fx.p.update(dt); st.render(); if (m) this.over.draw(w, a, dt, m, team, id => { const v = this.av.get(id); return v ? v.body.position.y : 0; }); else this.over.g.clearRect(0, 0, 1e4, 1e4); sfx.beat(dt, true); this.hud(dt); this.adapt(dt);
   }

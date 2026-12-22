@@ -284,12 +284,12 @@ def bricks(boxes,col,s=.2,stud=.3,faces='tf',fin='brick',bev=.025): # toy-brick 
             for i in range(nu):
                 for j in range(nv):
                     p=[0,0,0]; p[ax]=sg*H[ax]; p[o[0]]=(-1+(2*i+1)/nu)*H[o[0]]; p[o[1]]=(-1+(2*j+1)/nv)*H[o[1]]; v=[]; m=8
-                    for h,rr in((0,r),(s*.13,r),(s*.17,r*.85)):
+                    for h,rr in((0,r),(s*.17,r*.93)):
                         for q in range(m): a=q*2*math.pi/m; w=list(p); w[ax]+=sg*h; w[o[0]]+=rr*math.cos(a); w[o[1]]+=rr*math.sin(a); v.append([x+w[0],y+w[1],z+w[2]])
                     ff=[]
-                    for l in range(2):
+                    for l in range(1):
                         for q in range(m): a=l*m+q;b=l*m+(q+1)%m; ff+=[[a,b,b+m],[a,b+m,a+m]]
-                    ff+=[[2*m,2*m+q,2*m+q+1] for q in range(1,m-1)]; a=np.array([v[i] for i in ff[-1]]); n=np.cross(a[1]-a[0],a[2]-a[0]); 
+                    ff+=[[m,m+q,m+q+1] for q in range(1,m-1)]; a=np.array([v[i] for i in ff[-1]]); n=np.cross(a[1]-a[0],a[2]-a[0]); 
                     if n[ax]*sg<0: ff=[t[::-1] for t in ff]
                     add(v,ff)
     o=put(np.array(V),F,fin,col); o.data.polygons.foreach_set('use_smooth',[False]*len(o.data.polygons)); return o
