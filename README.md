@@ -40,7 +40,7 @@ npm run dev
 
 ## Equilíbrio
 
-Medido em 900 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 50,3% de vitórias, heróis entre 42% e 60% (cerca de 180 partidas cada, então 3,7 pontos de desvio são só sorte), duração mediana de 12 minutos. Entre bots, a equipe do jogador vence 85% no Noob, 73% no Sigma e 42% no Aura infinita (48 partidas por nível).
+Medido em 400 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 49% de vitórias, heróis entre 37% e 62% (cerca de 80 partidas cada: o desvio medido foi 5,9 pontos, e só a sorte já daria 5,6), duração mediana de 9min36. Entre bots, a equipe do jogador vence 93% no Noob e 64% no Sigma (160 partidas por nível); no Aura infinita, 46% em 80 partidas, medidas antes do último ajuste.
 
 ## Código
 
