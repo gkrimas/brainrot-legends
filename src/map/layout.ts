@@ -11,7 +11,7 @@ const mir = ([x, z]: P): P => [z, x];
 export const PIT = { turtle: [22, 22] as P, lord: [-22, -22] as P };
 const blueT: [number, number, P][] = [[0, 1, [-51.5, -14]], [0, 2, [-51.5, 6]], [0, 3, [-51.5, 26]], [1, 1, [-14, 7.5]], [1, 2, [-25.5, 19]], [1, 3, [-37, 30.5]], [2, 1, [14, 51.5]], [2, 2, [-6, 51.5]], [2, 3, [-26, 51.5]]];
 /** [team, lane, tier, position]; tier 1 is the outer tower */
-export const TOWERS: [number, number, number, P][] = [...blueT.map(([l, t, p]) => [0, l, t, p] as [number, number, number, P]), ...blueT.map(([l, t, p]) => [1, 2 - l === 1 ? 1 : l === 0 ? 2 : 0, t, mir(p)] as [number, number, number, P])];
+export const TOWERS: [number, number, number, P][] = [...blueT.map(([l, t, p]) => [0, l, t, p] as [number, number, number, P]), ...blueT.map(([l, t, p]) => [1, l, t, mir(p)] as [number, number, number, P])];
 export const CORE: P[] = [[-B, B], [B, -B]];
 export const SPAWN: P[] = [[-55, 55], [55, -55]];
 export type CampKind = 'hyper' | 'double' | 'small';
