@@ -182,6 +182,6 @@ const frame = t => {
   for (const a of actors) { if (a.crystal) { a.o.rotation.y = s; a.o.position.y = a.y + Math.sin(s * 2) * .12; } else if (a.turn) a.o.rotation.y = .4 + Math.sin(s * .7) * .7; else if (a.bomb) { const k = (s * .9) % 1; a.o.position.set(-3.4 + 9.6 * k, 1.8 + Math.sin(k * 3.14) * 3, 4 - 5 * k); } else if (a.fly) { a.o.position.y = .35 + Math.sin(s * 2.2 + a.bob) * .16; a.o.rotation.z = Math.sin(s * 1.6 + a.bob) * .05; } else { const b = Math.sin(s * 4 + a.bob); a.o.scale.y = a.o.scale.x * (1 + b * .018); } }
   R.render(scene, cam); if (!document.body.dataset.ok) document.body.dataset.ok = 1;
 };
-const loader = new T.GLTFLoader(); let got = 0;
+const loader = new T.GLTFLoader(); loader.register(p => { p.textureLoader = new T.TextureLoader(p.options.manager); return { name: 'img-textures' }; }); let got = 0;
 Promise.all(HERO.map(async ([k]) => { const g = (await loader.loadAsync(DIR + k + '.glb')).scene; g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); GLB[k] = g; $('load').textContent = `Carregando heróis ${++got} de ${HERO.length}`; })).catch(e => console.error(e)).then(() => setTimeout(() => { show(); $('load').remove(); new ResizeObserver(fit).observe($('c').parentElement); R.setAnimationLoop(frame); }, 30));
 </script></body></html>
