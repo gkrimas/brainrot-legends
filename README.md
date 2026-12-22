@@ -46,7 +46,7 @@ Medido em 900 partidas de bot contra bot, com sementes que não foram usadas no 
 - `src/map/`, `src/scene/`, `src/entities/`, `src/effects/`: arena, luz, personagens e efeitos
 - `src/ui/`, `src/input/`, `src/audio/`: telas, controles e som sintetizado
 - `tools/blender/`: scripts que esculpem, texturizam e exportam tudo (`pip install bpy scikit-image`)
-- `tools/pack.mjs`, `tools/icons.mjs`: compactam modelos e ícones para a web
+- `tools/pack.mjs`: compacta os modelos para a web; `npm run sheets`: refaz os ícones de habilidades e itens
 - `npm run beasts`: confere que a resposta certa evita todo o dano de cada golpe de monstro
 - `npm run dano`: dano de cada herói por função e nível
 - `npm run balance`: joga partidas de bot contra bot e mostra as taxas de vitória; com `-- --tune` ajusta `src/data/balance.ts`

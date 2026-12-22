@@ -3,6 +3,9 @@
 import type { Game } from '../game';
 import { ITEMS } from '../data/items';
 import { isTouch } from '../scene/setup';
+import { H } from '../map/terrain';
+import { TALL } from '../entities/heroFactory';
+import { crowdHeight } from '../entities/crowd';
 import { Hero, type Unit } from '../engine/world';
 /** i: 0-3 skills, 4-5 battle spells, 6 ward, 10+ bag slot */
 export interface Aim { i: number; x: number; z: number; dx: number; dz: number; mag: number; cancel: boolean; drag: boolean; sticky: boolean }
@@ -21,13 +24,24 @@ export class Controls {
   private stickMove(x: number, y: number) { const s = this.stick; let dx = x - s.x, dy = y - s.y; const d = Math.hypot(dx, dy), m = 56; if (d > m) { dx *= m / d; dy *= m / d; } s.dx = dx / m; s.dy = dy / m; if (Math.hypot(s.dx, s.dy) > .25 && !this.g.stage.locked) this.g.setLock(true); }
   private stickEnd() { this.stick = { ...this.stick, on: false, id: -1, dx: 0, dy: 0 }; }
   point() { return this.g.stage.ground(this.mouse.x, this.mouse.y); }
-  private under(x: number, z: number) { const g = this.g, m = this.me; if (!m) return null; let b: Unit | null = null, v = 1.5; for (const u of g.world!.units) { if (!u.alive || u.team === m.team || u.locked || !g.world!.canSee(m.team, u)) continue; const d = Math.hypot(u.x - x, u.z + .4 - z) - u.r; if (d < v) { v = d; b = u; } } return b; }
+  /** What the cursor is on: the sight line is checked against the whole body, from feet to head, so a click on the chest counts as much as one on the floor. */
+  private under(x: number, z: number) {
+    const g = this.g, m = this.me; if (!m) return null; const o = g.stage.cam.position, y0 = H(x, z), dx = (x - o.x) / (o.y - y0), dz = (z - o.z) / (o.y - y0); let b: Unit | null = null, v = 1;
+    for (const u of g.world!.units) {
+      if (!u.alive || u.team === m.team || u.locked || !g.world!.canSee(m.team, u) || Math.abs(u.x - x) > 9 || Math.abs(u.z - z) > 9) continue; const f = H(u.x, u.z), tall = u.kind === 'hero' ? (TALL[(u as Hero).def0.id] ?? 2.3) + .3 : u.kind === 'tower' ? 5 : u.kind === 'core' ? 6 : crowdHeight[u.sub] ?? 1.5; let d = 1e9;
+      for (let k = 0; k <= 8; k++) { const y = o.y - f - tall * k / 8; d = Math.min(d, Math.hypot(o.x + dx * y - u.x, o.z + dz * y - u.z)); }
+      d = d / (u.r + .7) * (u.kind === 'hero' ? .7 : 1) + (u.kind === 'tower' || u.kind === 'core' ? .35 : 0); if (d < v) { v = d; b = u; }
+    }
+    return b;
+  }
   private clear(m: Hero) { this.pend = null; m.recall = 0; m.wish = null; m.atkMove = false; m.stop = false; m.hold = false; }
   private left() {
     const m = this.me; if (!m || !this.g.live) return; if (this.aim) { this.release(); return; } const p = this.point(), t = this.under(p.x, p.z);
     if (this.atkKey) { this.atkKey = false; if (!m.alive) return; this.clear(m); if (t) { if (t.kind === 'camp' || t.kind === 'boss') this.g.world!.parry(m); m.wish = t; m.chase = true; } else { m.gx = 1e9; this.g.world!.moveTo(m, p.x, p.z); m.atkMove = true; } this.clickFx?.(p.x, p.z, true); return; } this.sel = t; this.g.poke();
   }
-  private right(first: boolean) { const m = this.me; if (!m || !this.g.live || !m.alive) return; const p = this.point(), t = first ? this.under(p.x, p.z) : null; if (t) { if (first && (t.kind === 'camp' || t.kind === 'boss')) this.g.world!.parry(m); this.clear(m); m.wish = t; m.chase = true; if (first) this.clickFx?.(t.x, t.z, true); return; } if (first || performance.now() - this.rt > 130) { this.rt = performance.now(); this.clear(m); m.gx = 1e9; this.g.world!.moveTo(m, p.x, p.z); if (first) this.clickFx?.(p.x, p.z, false); } }
+  /** The held click landed on an enemy: keep attacking it, do not turn into walking */
+  private grab = false;
+  private right(first: boolean) { const m = this.me; if (!m || !this.g.live || !m.alive || (!first && this.grab)) return; const p = this.point(), t = first ? this.under(p.x, p.z) : null; this.grab = !!t; if (t) { if (first && (t.kind === 'camp' || t.kind === 'boss')) this.g.world!.parry(m); this.clear(m); m.wish = t; m.chase = true; if (first) this.clickFx?.(t.x, t.z, true); return; } if (first || performance.now() - this.rt > 130) { this.rt = performance.now(); this.clear(m); m.gx = 1e9; this.g.world!.moveTo(m, p.x, p.z); if (first) this.clickFx?.(p.x, p.z, false); } }
   /** Where a tapped skill goes: the best visible enemy, otherwise straight ahead */
   smart(i: number): [number, number] {
     const m = this.me!, w = this.g.world!, k = m.def0.kit[i], r = Math.max((k.far || 0) + k.r * .7, 5) + .8; let b: Unit | null = null, v = 1e9; for (const u of w.units) { if (!w.hostile(m, u) || !w.canSee(m.team, u) || u.kind === 'tower' || u.kind === 'core') continue; const d = Math.hypot(u.x - m.x, u.z - m.z) - u.r; if (d > r) continue; const s = d + (u.kind === 'hero' ? -30 + u.hp / u.max * 6 : u.kind === 'boss' ? -12 : 0); if (s < v) { v = s; b = u; } }
