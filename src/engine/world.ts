@@ -4,6 +4,7 @@ import { HERO, type HeroDef, type Role } from '../data/roster50';
 import type { Op, Skill } from '../data/ops';
 import { BUILDS, ITEMS, type Rule } from '../data/items';
 import { TUNE } from '../data/balance';
+import { ghosts, route, strikeOut, toys, type Ghost } from './toys';
 import { BUSHES, CAMPS, CORE, PATHS, PIT, SPAWN, TOWERS, inRiver, phaseAt, rng, type CampKind, type P, hyp } from '../map/layout';
 import { Caster, has, sum, type Ctx, type Dash, type On, type Shot, type Tie, type Trap, type Wall, type Zone } from './cast';
 import { collide, findPath, mazeTick } from './nav';
@@ -27,6 +28,7 @@ export const SPELLS: Record<Spell, { name: string; cd: number; text: string }> =
 /** The usual pair for each role */
 export const PAIR: Record<Role, [Spell, Spell]> = { EXP: ['flicker', 'execute'], Mid: ['flicker', 'execute'], Gold: ['flicker', 'heal'], Selva: ['flicker', 'retribution'], Roamer: ['flicker', 'exhaust'] };
 export type Ev =
+  | { t: 'toy'; k: 'dark' | 'ready' | 'ambush' | 'hop' | 'clip' | 'land' | 'near' | 'lost' | 'grab' | 'stare'; id: number; x: number; z: number; by?: number }
   | { t: 'hit'; id: number; src: number; x: number; z: number; n: number; crit: boolean; skill: boolean } | { t: 'heal'; id: number; n: number } | { t: 'miss'; id: number }
   | { t: 'atk'; id: number; to: number } | { t: 'cast'; id: number; i: number; x: number; z: number; again: boolean } | { t: 'boom'; x: number; z: number; r: number; id: number; ult: boolean; look: string; shape: string; dir: number; ang: number; len: number; anim: string; size: number }
   | { t: 'bolt'; id: number; x: number; z: number; x2: number; z2: number; look: string } | { t: 'mark'; id: number; n: number } | { t: 'snap'; id: number } | { t: 'slam'; id: number; x: number; z: number } | { t: 'use'; id: number; item: string; x: number; z: number } | { t: 'maze'; phase: number }
@@ -43,6 +45,7 @@ export class Unit {
 }
 export class Hero extends Unit {
   lvl = 1; xp = 0; gold = 500; earned = 500; aura = 100; kills = 0; deaths = 0; assists = 0; streak = 0; multi = 0; multiT = 0; items: string[] = []; cds = [0, 0, 0, 0]; ranks = [0, 0, 0, 0]; pts = 1; re: ({ t: number; n: number; c: Ctx } | null)[] = [null, null, null, null]; spellCds = [0, 0]; useCd: Record<string, number> = {}; rules = new Set<Rule>(); icd: Record<string, number> = {}; regenT = 0; regenV = 0; elixir = 0; wardCd = 0; wards = 2; pad = { x: 0, z: 0, t: 0, look: '' }; hist: { x: number; z: number; hp: number }[] = []; ten = 0; bladeT = 0; zapN = 0; trio = 0; trioId = 0; pactN = 0; aimT = 0; /** the six items it is after, in order */ build: string[] = []; atkMove = false; stop = false; auto = false; recall = 0; respawn = 0; hyper = 0; double = 0; combo = 0; pow = 0; crit = 0; cdr = 0; ls = 0; pen = 0; hpr = 0; dmgDone = 0; skillDmg = 0; dmgTaken = 0; turretDmg = 0; healed = 0;
+  /** pause between jumps, belt underfoot (-1 none), trampoline a bot is heading for; time hidden in grass, first strike ready, pause between those */ hopCd = 0; belt = -1; via = -1; ambT = 0; amb = 0; ambCd = 0;
   mx = 0; mz = 0; hold = false; wish: Unit | null = null; chase = false; bot = true; name: string; tune: number; first: 'near' | 'low' = 'near'; lastHero: Hero | null = null;
   constructor(public def0: HeroDef, team: number, public slot: number, public spells: [Spell, Spell], public role: Role = def0.role) { super('hero', team, 0, 0); this.name = def0.name; this.pa = { ...PASSIVES[def0.id] }; this.tune = TUNE[def0.id] ?? 1; this.r = .8; }
   /** passive: rules, stacks, timer, stored value, attack counter, target, hits on it, charged hits */
@@ -64,6 +67,7 @@ const SX = new Float64Array(256), SZ = new Float64Array(256), SR = new Float64Ar
 const dist = (a: Unit, b: Unit) => hyp(a.x - b.x, a.z - b.z);
 const ang = (a: number, b: number) => { let d = (a - b) % 6.2832; if (d > 3.1416) d -= 6.2832; if (d < -3.1416) d += 6.2832; return Math.abs(d); };
 export class World {
+  /** seconds left of the power cut, and when the next one comes */ lights = 0; lightAt = 200; ghosts: Ghost[] = ghosts();
   /** monsters in the middle of a move */ mon: Unit[] = [];
   t = 0; tick = 0; units: Unit[] = []; heroes: Hero[] = []; towers: Unit[] = []; cores: Unit[] = []; shots: Shot[] = []; zones: Zone[] = []; ev: Ev[] = []; over = -1; score = [0, 0]; R: () => number; wave = 0; nextWave = 3; first = false; boss: Unit | null = null; bossAt = 75; bossKind: 'turtle' | 'lord' = 'turtle'; camps: { kind: CampKind; p: P; at: number; side: number; u: Unit | null }[]; night = 0; quiet = false; private sid = 1; salt = 0; dark = 0; walls: Wall[] = []; traps: Trap[] = []; ties: Tie[] = []; later: { at: number; f: () => void }[] = []; sim = new Caster(this); private spawnQ: { at: number; f: () => void }[] = [];
   constructor(picks: { id: string; team: number; role?: Role; spells?: [Spell, Spell]; build?: string[] }[], seed = 1) {
@@ -95,7 +99,7 @@ export class World {
   heal(u: Unit, n: number, show = true) { if (!u.alive) return; if (u.cutT > 0) n *= .6; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (u instanceof Hero) u.healed += u.hp - b; if (show && u.hp - b > 12) this.ev.push({ t: 'heal', id: u.id, n: Math.round(u.hp - b) }); }
   hurt(src: Unit | null, t: Unit, raw: number, skill = false, crit = false, quietly = false): number {
     if (!t.alive || t.locked || this.over >= 0 || t.inv > 0) return 0; const h = src instanceof Hero ? src : src?.owner ?? null, building = t.kind === 'tower' || t.kind === 'core'; if (building && (skill || src?.kind === 'pet')) return 0; if (skill && h && t.act?.m === 'parry' && src === h && t.act.t >= t.act.dur - .55) parry(this, h);
-    if (src && src.weakT > 0) raw *= 1 - src.weak; if (h) {
+    if (src && src.weakT > 0) raw *= 1 - src.weak; if (h && src === h && h.amb > 0 && !quietly) raw *= strikeOut(this, h, t); if (h) {
       raw *= (1 + Math.min(.16, Math.max(0, h.aura - 100) / 100 * (h.clan === 'Cosmicini' ? .013 : .01))) * h.tune * (1 + h.pactN); if (h.clan === 'Animalini') raw *= 1 + Math.min(.09, .03 * this.heroes.filter(a => a !== h && a.team === h.team && a.alive && dist(a, h) < 10).length); if (h.double > 0 && !skill) raw *= 1.12; raw = TL.deal(this, h, t, raw, skill);
       if (building) { if (h.clan === 'Bombardini') raw *= 1.2; if (!this.units.some(m => m.team === h.team && m.alive && (m.kind === 'minion' || m.kind === 'boss') && dist(m, t) < 11)) raw *= .3; } if (t.kind === 'minion') raw *= skill ? .9 : 1.25; if (t.kind === 'camp' || t.kind === 'boss') raw *= (t.openT > 0 ? 1.35 : 1) * (h.role === 'Selva' ? 1.3 : 1) * (h.rules.has('jungle') ? 1.2 : 1);
       if (h.rules.size && !building) { if (h.rules.has('giant') && t.max > h.max) raw *= 1 + Math.min(.18, (t.max / h.max - 1) * .35); if (h.rules.has('first') && t.hp > t.max * .8) raw *= 1.15; if (h.rules.has('cut')) t.cutT = 3; } if (t.hexed > this.t && t.hexBy === h.team) raw *= 1.1;
@@ -165,8 +169,10 @@ export class World {
     const g = this.t / 60; for (const c of this.camps) if (!c.u && this.t >= c.at) { const u = new Unit('camp', 2, c.p[0], c.p[1]), big = c.kind !== 'small'; u.sub = c.kind; u.max = u.hp = (big ? 1150 : 780) + g * (big ? 130 : 90); u.atk = (big ? 62 : 46) + g * 6; u.range = 2.4; u.as = .8; u.ms = 5; u.r = big ? 1.1 : .9; u.home = c.p; u.dir = c.side ? 2.4 : -.8; this.units.push(u); c.u = u; }
     if (!this.boss && this.t >= this.bossAt) { const lord = this.bossKind === 'lord', p = lord ? PIT.lord : PIT.turtle, u = new Unit('boss', 2, p[0], p[1]); u.sub = this.bossKind; u.max = u.hp = lord ? 7600 + g * 330 : 3600 + g * 420; u.atk = lord ? 230 : 130 + g * 8; u.range = 4; u.as = .75; u.ms = 4.5; u.r = 2.2; u.def = 30; u.home = p; u.dir = -.785; this.units.push(u); this.boss = u; this.say(lord ? 'GIGACHAD TITAN CHEGOU' : 'SIGMA CRAB NO RIO', 2); }
   }
+  /** How far a hero sees now */
+  sight() { return (15 - this.night * 4.5) * (this.lights > 0 ? .68 : 1); }
   private vision() {
-    const br = 15 - this.night * 4.5; for (const u of this.units) { if (!u.alive) continue; u.bush = u.kind === 'hero' || u.kind === 'minion' ? BUSHES.findIndex(b => hyp(u.x - b[0], u.z - b[1]) < b[2]) : -1; }
+    const br = this.sight(); for (const u of this.units) { if (!u.alive) continue; u.bush = u.kind === 'hero' || u.kind === 'minion' ? BUSHES.findIndex(b => hyp(u.x - b[0], u.z - b[1]) < b[2]) : -1; }
     for (const u of this.units) { if (u.kind === 'tower' || u.kind === 'core' || !u.alive) continue; for (const tm of [0, 1]) { if (u.team === tm) { u.seen[tm] = true; continue; } let s = false; for (const v of this.units) { if (v.team !== tm || !v.alive) continue; const d = dist(u, v), vr = v.kind === 'hero' ? br : v.kind === 'minion' ? br * .6 : v.kind === 'pet' ? v.sub === 'ward' ? 9 : 6 : 13; if (d > vr) continue; if (u.stealth > 0 && u.reveal <= 0 && !(v.kind === 'tower' && d < 6)) continue; if (u.bush >= 0 && u.reveal <= 0 && v.bush !== u.bush && d > 2.2) continue; s = true; break; } u.seen[tm] = s; } }
   }
   /** Damage of a skill right now: rank, level, items */
@@ -225,7 +231,7 @@ export class World {
   goal(h: Hero): string | null { const b = h.build; for (const i of b) if (!h.items.includes(i)) return i; return null; }
   /** What to buy next: the goal itself, or the best part of it that fits the purse */
   nextItem(h: Hero, gold = h.gold): string | null { const g = this.goal(h); if (!g) return null; if (this.price(h, g).cost <= gold) return g; const miss: string[] = [], own = [...h.items], walk = (q: string) => { for (const f of ITEMS[q].from) { const k = own.indexOf(f); if (k >= 0) own.splice(k, 1); else { miss.push(f); walk(f); } } }; walk(g); const l = miss.filter(m => this.price(h, m).cost <= gold && (h.items.length - this.price(h, m).used.length < 6)).sort((a, b) => ITEMS[b].cost - ITEMS[a].cost); return l[0] ?? null; }
-  moveTo(u: Unit, x: number, z: number) { if (hyp(u.gx - x, u.gz - z) < 1.2 && u.path.length && u.repath > this.t) return; u.gx = x; u.gz = z; u.path = findPath(u.x, u.z, x, z); u.pi = 0; u.repath = this.t + 1.6; }
+  moveTo(u: Unit, x: number, z: number) { if (u instanceof Hero && u.bot) [x, z] = route(u, x, z); if (hyp(u.gx - x, u.gz - z) < 1.2 && u.path.length && u.repath > this.t) return; u.gx = x; u.gz = z; u.path = findPath(u.x, u.z, x, z); u.pi = 0; u.repath = this.t + 1.6; }
   halt(u: Unit) { u.path = []; u.gx = 1e9; }
   /** Best thing to hit from here: heroes first, then nearly dead minions, then whatever is closest. */
   pick(h: Hero, r = this.reach(h) + .4): Unit | null { let b: Unit | null = null, v = -1e9; for (const u of this.units) { if (!this.hostile(h, u) || !this.canSee(h.team, u)) continue; const d = dist(h, u) - u.r; if (d > r) continue; const s = (u.kind === 'hero' ? 60 - u.hp / u.max * 30 : u.kind === 'minion' ? 20 - Math.min(18, u.hp / 40) : u.kind === 'core' ? 45 : u.kind === 'tower' ? 26 : u.kind === 'pet' ? 16 : 12) - d * 1.5 + (u === h.tgt ? 3 : 0); if (s > v) { v = s; b = u; } } return b; }
@@ -292,7 +298,7 @@ export class World {
       if (u.alive && u.kind !== 'tower' && u.kind !== 'core' && !(u.dash && (u.dash.op.over || u.dash.mode === 'jump' || u.dash.mode === 'dive' || u.dash.mode === 'behind'))) { collide(u, u.kind === 'hero' ? .55 : .4); if (this.walls.length) this.sim.walls(u); for (const b of this.towers) if (b.alive && u.x - b.x < 4 && b.x - u.x < 4) this.bump(u, b, b.r); this.bump(u, this.cores[0], 3); this.bump(u, this.cores[1], 3); }
       if (u.slam) { if (sx || sz) { const wall = hyp(u.x - sx, u.z - sz) > .06; let o: Unit | undefined; if (wall || (o = this.units.find(q => q !== u && q.team === u.team && q.alive && q.kind !== 'tower' && q.kind !== 'core' && dist(q, u) < q.r + u.r + .15 && u.pushT < .17))) { const s = u.slam, h = u.slamBy, d = u.slamD; u.slam = 0; u.pushT = 0; for (const q of o ? [u, o] : [u]) { q.stun = Math.max(q.stun, s * (q instanceof Hero ? 1 - q.ten : 1)); if (h) this.hurt(h, q, d, true); } this.ev.push({ t: 'slam', id: u.id, x: u.x, z: u.z }); } } if (u.pushT <= 0) u.slam = 0; }
     }
-    watch(this); this.spread();
+    toys(this); watch(this); this.spread();
     this.sim.update(); if (this.tick % 15 === 0) this.units = this.units.filter(u => u.alive || u.kind === 'hero' || u.kind === 'tower' || u.kind === 'core');
   }
   /** Attack pressed on a monster: a parry if it comes at the flash */

@@ -4,7 +4,7 @@ import { hyp } from '../map/layout';
 import { collide, openAt } from './nav';
 import { skillHit } from './talent';
 import { Hero, TICK, Unit, type World } from './world';
-type OpOf<K extends Op['k']> = Extract<Op, { k: K }>;
+export type OpOf<K extends Op['k']> = Extract<Op, { k: K }>;
 /** Everything the steps of one cast share */
 export interface Ctx { h: Hero; i: number; sk: Skill; dmg: number; ult: boolean; dir: number; /** where the cast began */ ox: number; oz: number; ax: number; az: number; foe: Unit | null; /** overrides "me" */ bx?: number; bz?: number }
 export interface Shot { id: number; x: number; z: number; vx: number; vz: number; r: number; far: number; src: Unit; team: number; dmg: number; to: Unit | null; hit: Set<number>; crit: boolean; speed: number; /** skill shots only */ op: OpOf<'shot'> | null; c: Ctx | null; look: string; age: number; far0: number; back: boolean; hop: number; lx: number; lz: number; dir: number; acc: number; r0: number }
@@ -84,7 +84,7 @@ export class Caster {
     if (d.mode === 'run' && (o.r ?? 1.2) > 0 && (o.m ?? 1) >= 0) for (const e of w.enemies(h, o.r ?? 1.2)) { if (d.hit.has(e.id) || solid(e) || e.inv > 0) continue; d.hit.add(e.id); this.strike(h, e, d.c.dmg * (o.m ?? 1), o.carry ? { ...o.e, stun: undefined } : o.e, h.x, h.z, d.c); if (o.carry && e.kind !== 'boss' && e.alive) d.carry.push(e); if (o.first && e.kind === 'hero') { d.t = 0; break; } }
     for (const e of d.carry) if (e.alive) { const l = hyp(d.vx, d.vz) || 1; e.x = h.x + d.vx / l * 1.5; e.z = h.z + d.vz / l * 1.5; e.stun = Math.max(e.stun, .1); e.dash = null; collide(e, .5); }
     if (o.trail && (d.acc -= TICK) <= 0) { d.acc = o.every ?? .15; this.one(o.trail, { ...d.c, bx: h.x, bz: h.z }); }
-    if (d.t > 0) return; h.dash = null; if (d.mode === 'jump' || d.mode === 'dive') { if (d.mode === 'dive') h.inv = 0; const r = o.r ?? 2; for (const e of w.enemies(h, r)) this.strike(h, e, d.c.dmg * (o.m ?? 1), o.e, h.x, h.z, d.c); w.ev.push({ t: 'boom', x: h.x, z: h.z, r, id: h.id, ult: d.c.ult, look: o.look ?? '', shape: 'circ', dir: h.dir, ang: 0, len: 0, anim: d.mode, size: 1 }); }
+    if (d.t > 0) return; h.dash = null; if (o.look === 'hop' || o.look === 'clip') { openAt(h); h.px = h.x; h.pz = h.z; w.ev.push({ t: 'toy', k: 'land', id: h.id, x: h.x, z: h.z }); return; } if (d.mode === 'jump' || d.mode === 'dive') { if (d.mode === 'dive') h.inv = 0; const r = o.r ?? 2; for (const e of w.enemies(h, r)) this.strike(h, e, d.c.dmg * (o.m ?? 1), o.e, h.x, h.z, d.c); w.ev.push({ t: 'boom', x: h.x, z: h.z, r, id: h.id, ult: d.c.ult, look: o.look ?? '', shape: 'circ', dir: h.dir, ang: 0, len: 0, anim: d.mode, size: 1 }); }
     if (d.foe?.alive && D(d.foe, h) < 3.4) { const f = d.foe; h.x = f.x - Math.sin(f.dir) * 1.3; h.z = f.z - Math.cos(f.dir) * 1.3; h.dir = f.dir; this.strike(h, f, d.c.dmg * (o.m ?? 1), o.e, h.x, h.z, d.c); w.ev.push({ t: 'boom', x: f.x, z: f.z, r: 1.4, id: h.id, ult: d.c.ult, look: o.look ?? '', shape: 'circ', dir: h.dir, ang: 0, len: 0, anim: 'behind', size: 1 }); h.wish = f; }
     for (const e of d.carry) if (e.alive && o.e?.stun) e.stun = Math.max(e.stun, o.e.stun); if (d.mode !== 'run' || o.over) openAt(h); if (o.end) this.run(o.end, { ...d.c, bx: undefined, bz: undefined, ox: h.x, oz: h.z });
   }
