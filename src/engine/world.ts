@@ -20,7 +20,7 @@ export type Ev =
   | { t: 'call'; text: string; team: number; id: number; big: boolean } | { t: 'feed'; a: number; b: number; text: string } | { t: 'spell'; id: number; s: string; x: number; z: number; x2: number; z2: number } | { t: 'over'; team: number };
 let uid = 1;
 export class Unit {
-  id = uid++; dir = 0; px: number; pz: number; hp = 1; max = 1; atk = 50; def = 0; range = 2; as = 1; ms = 0; r = .6; alive = true;
+  beat = 0; id = uid++; dir = 0; px: number; pz: number; hp = 1; max = 1; atk = 50; def = 0; range = 2; as = 1; ms = 0; r = .6; alive = true;
   cd = 0; wind = 0; tgt: Unit | null = null; stun = 0; slowT = 0; slowV = 0; shield = 0; shT = 0; stealth = 0; msT = 0; msV = 0; asT = 0; asV = 0; defT = 0; defV = 0; castT = 0;
   dash: { vx: number; vz: number; t: number; dmg: number; sk: Skill; hit: Set<number>; land: boolean; ult: boolean } | null = null;
   seen: [boolean, boolean] = [true, true]; bush = -1; reveal = 0; combat = 0; aggro = 0; lane = -1; tier = 0; wp = 0; sub = ''; locked = false; home: P = [0, 0]; hitBy = new Map<number, number>(); heat = 0; heatId = 0; pushT = 0; pvx = 0; pvz = 0; moving = false; path: number[] = []; pi = 0; gx = 1e9; gz = 1e9; repath = 0;
@@ -45,9 +45,9 @@ export const nightAt = (t: number) => { const p = t % (DAY + NIGHT), s = (v: num
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => hyp(a.x - b.x, a.z - b.z);
 const ang = (a: number, b: number) => { let d = (a - b) % 6.2832; if (d > 3.1416) d -= 6.2832; if (d < -3.1416) d += 6.2832; return Math.abs(d); };
 export class World {
-  t = 0; tick = 0; units: Unit[] = []; heroes: Hero[] = []; towers: Unit[] = []; cores: Unit[] = []; shots: Shot[] = []; zones: Zone[] = []; ev: Ev[] = []; over = -1; score = [0, 0]; R: () => number; wave = 0; nextWave = 8; first = false; boss: Unit | null = null; bossAt = 120; bossKind: 'turtle' | 'lord' = 'turtle'; camps: { kind: CampKind; p: P; at: number; side: number; u: Unit | null }[]; night = 0; quiet = false; private sid = 1; private spawnQ: { at: number; f: () => void }[] = [];
+  t = 0; tick = 0; units: Unit[] = []; heroes: Hero[] = []; towers: Unit[] = []; cores: Unit[] = []; shots: Shot[] = []; zones: Zone[] = []; ev: Ev[] = []; over = -1; score = [0, 0]; R: () => number; wave = 0; nextWave = 8; first = false; boss: Unit | null = null; bossAt = 120; bossKind: 'turtle' | 'lord' = 'turtle'; camps: { kind: CampKind; p: P; at: number; side: number; u: Unit | null }[]; night = 0; quiet = false; private sid = 1; salt = 0; private spawnQ: { at: number; f: () => void }[] = [];
   constructor(picks: { id: string; team: number; role?: Role; spell?: Spell }[], seed = 1) {
-    this.R = rng(seed); const n = [0, 0];
+    this.R = rng(seed); this.salt = Math.floor(this.R() * 1e6); const n = [0, 0];
     for (const p of picks) { const d = HERO[p.id], h = new Hero(d, p.team, n[p.team]++, p.spell ?? ((p.role ?? d.role) === 'Selva' ? 'retribution' : (p.role ?? d.role) === 'EXP' ? 'execute' : 'flicker'), p.role ?? d.role); this.place(h); this.stats(h); h.hp = h.max; this.heroes.push(h); this.units.push(h); }
     for (const [team, lane, tier, [x, z]] of TOWERS) { const u = new Unit('tower', team, x, z); u.lane = lane; u.tier = tier; u.max = u.hp = [0, 2700, 3200, 3700][tier]; u.atk = [0, 150, 185, 225][tier]; u.def = 25; u.range = 8.4; u.as = .85; u.r = 1.7; u.locked = tier > 1; this.towers.push(u); this.units.push(u); }
     CORE.forEach(([x, z], i) => { const u = new Unit('core', i, x, z); u.max = u.hp = 5500; u.def = 25; u.atk = 240; u.range = 9; u.as = .8; u.r = 3; u.locked = true; this.cores.push(u); this.units.push(u); });
@@ -113,7 +113,7 @@ export class World {
   weakest(team: number) { let b = 1, v = 1e9; for (let l = 0; l < 3; l++) { const s = this.towers.filter(o => o.team === team && o.lane === l && o.alive).reduce((s, o) => s + o.hp + 1500, 0) + (l === 1 ? -1 : 0); if (s < v) { v = s; b = l; } } return b; }
   private march(team: number) { const m = this.minion(team, this.weakest(1 - team), 'lord'); m.kind = 'boss'; m.r = 1.7; }
   private minion(team: number, lane: number, sub: string) {
-    const p = PATHS[lane], s = team ? p[p.length - 1] : p[0], u = new Unit('minion', team, s[0] + (this.R() - .5) * 3, s[1] + (this.R() - .5) * 3), g = this.t / 60, sup = !this.towers.some(o => o.team !== team && o.lane === lane && o.tier === 3 && o.alive) ? 1.45 : 1; u.lane = lane; u.sub = sub; u.ms = 3.7; u.r = .5;
+    const p = PATHS[lane], s = team ? p[p.length - 1] : p[0], u = new Unit('minion', team, s[0] + (this.R() - .5) * 3, s[1] + (this.R() - .5) * 3), g = this.t / 60, sup = !this.towers.some(o => o.team !== team && o.lane === lane && o.tier === 3 && o.alive) ? 1.45 : 1; u.lane = lane; u.sub = sub; u.beat = this.tick; u.ms = 3.7; u.r = .5;
     if (sub === 'melee') { u.max = 430 + g * 48; u.atk = 24 + g * 3.2; u.range = 1.5; } else if (sub === 'ranged') { u.max = 300 + g * 34; u.atk = 32 + g * 4; u.range = 6; } else if (sub === 'siege') { u.max = 800 + g * 80; u.atk = 46 + g * 5.5; u.range = 6.6; u.r = .7; } else { u.max = 5200 + g * 260; u.atk = 210 + g * 10; u.range = 4.2; u.ms = 3.4; u.def = 45; }
     u.max *= sup; u.atk *= sup; u.hp = u.max; u.as = .9; this.units.push(u); return u;
   }
@@ -195,7 +195,7 @@ export class World {
     if (t) { if (this.inRange(h, t)) { if (h.cd <= 0 || !h.path.length) { this.combat(h, t); return; } } else if (h.chase) { this.moveTo(h, t.x, t.z); this.follow(h); return; } } this.follow(h);
   }
   private minionAI(u: Unit) {
-    if (u.stun > 0) return; if ((this.tick + u.id) % 8 === 0 || (u.tgt && !u.tgt.alive)) { let b: Unit | null = null, v = 1e9; const rr = Math.max(u.range + 1, 6.5); for (const o of this.units) { if (o.team === u.team || o.team === 2 || !o.alive || o.locked || !this.canSee(u.team, o)) continue; const d = dist(u, o) - o.r; if (d > rr + (o.kind === 'tower' ? 1 : 0)) continue; const s = d + (o.kind === 'hero' ? (o.aggro > 0 ? 1 : 6) : o.kind === 'tower' ? 3 : 0); if (s < v) { v = s; b = o; } } u.tgt = b; }
+    if (u.stun > 0) return; if ((this.tick + u.beat) % 8 === 0 || (u.tgt && !u.tgt.alive)) { let b: Unit | null = null, v = 1e9; const rr = Math.max(u.range + 1, 6.5); for (const o of this.units) { if (o.team === u.team || o.team === 2 || !o.alive || o.locked || !this.canSee(u.team, o)) continue; const d = dist(u, o) - o.r; if (d > rr + (o.kind === 'tower' ? 1 : 0)) continue; const s = d + (o.kind === 'hero' ? (o.aggro > 0 ? 1 : 6) : o.kind === 'tower' ? 3 : 0); if (s < v) { v = s; b = o; } } u.tgt = b; }
     if (this.combat(u, u.tgt)) return; if (u.tgt) { this.step(u, u.tgt.x - u.x, u.tgt.z - u.z); return; } const p = u.team ? [...PATHS[u.lane]].reverse() : PATHS[u.lane]; if (u.wp === 0) u.wp = 1; const w = p[Math.min(u.wp, p.length - 1)]; if (hyp(w[0] - u.x, w[1] - u.z) < 3.5 && u.wp < p.length - 1) u.wp++; this.step(u, w[0] - u.x, w[1] - u.z);
   }
   private towerAI(u: Unit) {
@@ -208,7 +208,7 @@ export class World {
     if (u.tgt) { if (!this.combat(u, u.tgt)) this.step(u, u.tgt.x - u.x, u.tgt.z - u.z); } else if (hd > .6) { this.step(u, u.home[0] - u.x, u.home[1] - u.z); u.hp = Math.min(u.max, u.hp + u.max * .12 * TICK); } else if (u.combat <= 0) u.hp = Math.min(u.max, u.hp + u.max * .1 * TICK);
   }
   update() {
-    if (this.over >= 0) return; this.tick++; this.t += TICK; this.night = nightAt(this.t); this.spawns(); if (this.tick % 5 === 0) this.vision(); const n = this.units.length, flip = this.tick & 1;
+    if (this.over >= 0) return; this.tick++; this.t += TICK; this.night = nightAt(this.t); this.spawns(); if (this.tick % 5 === 0) this.vision(); const n = this.units.length, flip = Math.imul(this.tick + this.salt, 0x9E3779B1) >>> 31;
     for (let q = 0; q < n; q++) {
       const u = this.units[flip ? n - 1 - q : q]; u.px = u.x; u.pz = u.z; u.moving = false; if (!u.alive) { if (u instanceof Hero) this.hero(u); continue; }
       if (u.cd > 0) u.cd -= TICK; if (u.combat > 0) u.combat -= TICK; if (u.reveal > 0) u.reveal -= TICK; if (u.aggro > 0) u.aggro -= TICK; if (u.slowT > 0) u.slowT -= TICK; if (u.msT > 0) u.msT -= TICK; if (u.asT > 0) u.asT -= TICK; if (u.defT > 0) u.defT -= TICK; if (u.stealth > 0) u.stealth -= TICK; if (u.castT > 0) u.castT -= TICK; if (u.shT > 0 && (u.shT -= TICK) <= 0) u.shield = 0;

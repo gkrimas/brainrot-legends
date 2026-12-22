@@ -7,12 +7,12 @@ import { TUNE } from '../src/data/balance';
 import { ROSTER, type Role } from '../src/data/roster50';
 import { rng } from '../src/map/layout';
 import { World } from '../src/engine/world';
-import { makeBots } from '../src/ai/laneBots';
+import { thinkAll, makeBots } from '../src/ai/laneBots';
 const ROLES: Role[] = ['EXP', 'Mid', 'Gold', 'Selva', 'Roamer'];
 interface Res { win: number; t: number; a: string[]; b: string[]; k: number; towers: number; lvl: number; stat: Record<string, number[]> }
 function match(seed: number): Res {
   const R = rng(seed * 7919 + 13), a: string[] = [], b: string[] = []; for (const r of ROLES) { const p = ROSTER.filter(h => h.role === r), i = Math.floor(R() * p.length); let j = Math.floor(R() * (p.length - 1)); if (j >= i) j++; a.push(p[i].id); b.push(p[j].id); }
-  const w = new World([...a.map(id => ({ id, team: 0 })), ...b.map(id => ({ id, team: 1 }))], seed), bots = makeBots(w, null); w.quiet = true; while (w.over < 0 && w.t < 1800) { for (const x of bots) x.think(); w.update(); w.ev.length = 0; }
+  const w = new World([...a.map(id => ({ id, team: 0 })), ...b.map(id => ({ id, team: 1 }))], seed), bots = makeBots(w, null); w.quiet = true; while (w.over < 0 && w.t < 1800) { thinkAll(bots, w); w.update(); w.ev.length = 0; }
   const stat: Record<string, number[]> = {}; for (const h of w.heroes) stat[h.def0.id + '|' + h.role] = [h.kills, h.deaths, h.assists, h.dmgDone, h.earned / w.t * 60]; const hp = (t: number) => w.towers.filter(o => o.team === t && o.alive).length; return { win: w.over >= 0 ? w.over : hp(0) >= hp(1) ? 0 : 1, t: w.t, a, b, k: w.score[0] + w.score[1], towers: 18 - hp(0) - hp(1), lvl: w.heroes.reduce((s, h) => s + h.lvl, 0) / 10, stat };
 }
 if (!isMainThread) { Object.assign(TUNE, workerData.tune); const out: Res[] = []; for (const s of workerData.seeds) out.push(match(s)); parentPort!.postMessage(out); }

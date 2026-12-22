@@ -1,6 +1,6 @@
 // Glue: owns the match, the scene and the input, and turns simulation events into light, sound and words.
 import * as T from 'three';
-import { makeBots, type Bot } from './ai/laneBots';
+import { thinkAll, makeBots, type Bot } from './ai/laneBots';
 import { HERO, ROSTER, type HeroDef, type Role } from './data/roster50';
 import { Hero, World, type Ev, type Spell, type Unit } from './engine/world';
 import { Loop } from './engine/loop';
@@ -69,7 +69,7 @@ export class Game {
   suggest(): string[] { const m = this.me; if (!m) return []; const w = this.world!, a = w.nextItem(m); if (!a) return []; const own = m.items; m.items = [...own, a]; const b = w.nextItem(m); m.items = own; return b ? [a, b] : [a]; }
   quick(i: number) { const s = this.suggest()[i]; if (s) this.buy(s); }
   call(text: string, sub: string, tone: Call['tone'], big = false, hero?: string) { this.calls.push({ id: ++this.n, text, sub, tone, big, hero, t: 0 }); if (this.calls.length > 3) this.calls.shift(); this.poke(); }
-  private tick() { const w = this.world; if (!w) return; if (this.screen === 'match') { if (!this.auto) this.ctl.update(1 / 30); if (w.over < 0) for (const b of this.bots) b.think(); w.update(); for (const e of w.ev) this.event(e, w); w.ev.length = 0; } }
+  private tick() { const w = this.world; if (!w) return; if (this.screen === 'match') { if (!this.auto) this.ctl.update(1 / 30); if (w.over < 0) thinkAll(this.bots, w); w.update(); for (const e of w.ev) this.event(e, w); w.ev.length = 0; } }
   private hear(x: number, z: number): [number, number] { const l = this.stage.look, d = Math.hypot(x - l.x, z - l.z); return [Math.max(0, 1 - d / 26), (x - l.x) / 18]; }
   private event(e: Ev, w: World) {
     const me = this.me, team = me?.team ?? 0, fx = this.fx, by = (id: number) => w.units.find(u => u.id === id), vis = (u?: Unit) => !!u && (u.team === team || u.seen[team] || u.kind === 'tower' || u.kind === 'core');

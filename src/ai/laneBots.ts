@@ -18,8 +18,8 @@ export class TeamMind {
   }
 }
 export class Bot {
-  next = 0; orbit = 1; aim: number; react: number; retreat = false; gank: Hero | null = null; gankT = 0;
-  constructor(public w: World, public h: Hero, public mind: TeamMind, public skill = 1) { this.aim = 1.6 - skill; this.react = .16 + (1 - skill) * .35; this.next = w.R() * .3; }
+  next = 0; orbit = 1; aim: number; react: number; /** 1 = knows when to leave and what a fight is worth; lower = overstays */ nerve: number; retreat = false; gank: Hero | null = null; gankT = 0;
+  constructor(public w: World, public h: Hero, public mind: TeamMind, public skill = 1) { this.aim = 1.6 - skill + (1 - skill) * 1.6; this.react = .16 + (1 - skill) * .95; this.nerve = 1 - (1 - skill) * .75; this.next = w.R() * .3; }
   private foes(r: number) { return this.w.heroes.filter(o => o.team !== this.h.team && o.alive && o.seen[this.h.team] && D(o, this.h) < r); }
   private mates(r: number) { return this.w.heroes.filter(o => o !== this.h && o.team === this.h.team && o.alive && D(o, this.h) < r); }
   private strength(h: Hero) { return (h.hp + h.shield) * (h.atk * h.as + h.pow * .5 + (h.cds[2] <= 0 && h.lvl >= 4 ? 60 : 0) + 40); }
@@ -27,8 +27,8 @@ export class Bot {
   private tanked(t: Unit) { return this.w.units.filter(u => u.team === this.h.team && u.alive && u !== this.h && u.kind !== 'hero' && D(u, t) < t.range).length; }
   think() {
     const { w, h } = this; if (!h.alive) { this.retreat = false; this.shop(); return; } if (w.t < this.next) return; this.next = w.t + this.react * (.8 + w.R() * .4); this.mind.think(); this.shop(); if (h.recall > 0 && !this.foes(13).length) return;
-    const hp = h.hp / h.max, foes = this.foes(12.5), mates = this.mates(11), home = SPAWN[h.team], atHome = hyp(h.x - home[0], h.z - home[1]) < 9; if (this.retreat && (hp > .92 || (hp > .6 && !atHome && !foes.length && h.regenT > 0))) this.retreat = false; const us = this.strength(h) + mates.reduce((s, m) => s + this.strength(m), 0), them = foes.reduce((s, m) => s + this.strength(m), 0), ratio = them ? us / them : 9, tw = this.tower(h.x, h.z);
-    if (!this.retreat && (hp < .22 || (hp < .4 && foes.length && ratio < 1.1) || (hp < .33 && !foes.length))) this.retreat = true;
+    const hp = h.hp / h.max, foes = this.foes(12.5), mates = this.mates(11), home = SPAWN[h.team], atHome = hyp(h.x - home[0], h.z - home[1]) < 9; if (this.retreat && (hp > .92 || (hp > .6 && !atHome && !foes.length && h.regenT > 0))) this.retreat = false; const us = this.strength(h) + mates.reduce((s, m) => s + this.strength(m), 0), them = foes.reduce((s, m) => s + this.strength(m), 0), ratio = them ? us / them / this.nerve : 9, tw = this.tower(h.x, h.z);
+    if (!this.retreat && (hp < .22 * this.nerve || (hp < .4 * this.nerve && foes.length && ratio < 1.1) || (hp < .33 * this.nerve && !foes.length))) this.retreat = true;
     if (hp < .55 && h.regenCd <= 0 && !atHome) w.useRegen(h);
     if (this.retreat) return this.flee(foes, home, hp);
     if (tw && tw.tgt === h && this.tanked(tw) < 1 && !(foes[0] && foes[0].hp < h.atk * 2.2 && hp > .5)) { const p = this.away(tw, 5); h.wish = null; w.moveTo(h, p[0], p[1]); return; }
@@ -46,7 +46,7 @@ export class Bot {
   private lead(t: Unit, time: number): P { const vx = (t.x - t.px) * 30, vz = (t.z - t.pz) * 30, e = this.aim * .9; return [t.x + vx * time * .8 + (this.w.R() - .5) * e, t.z + vz * time * .8 + (this.w.R() - .5) * e]; }
   private use(i: number, k: Skill, t: Unit) {
     const { w, h } = this, d = D(h, t) - t.r; let ok = false, time = k.delay; switch (k.type) { case 'line': case 'pull': ok = d < k.range * .92; time = d / k.speed; break; case 'circ': case 'rain': ok = d < k.range + k.radius * .4; time = k.delay + .15; break; case 'dash': ok = d < k.range * .95; time = d / 21; break; case 'jump': ok = d < k.range + k.radius * .4; time = .45; break; case 'nova': ok = d < k.radius * (k.delay > .4 ? .62 : .85); break; case 'cone': ok = d < k.range * .85; time = .12; break; case 'ray': ok = d < k.range * .85; time = k.delay * .9; break; case 'team': ok = k.dmg ? d < k.radius * .8 : d < 8; break; case 'buff': ok = d < Math.max(5, h.range + 1.5); break; }
-    if (!ok) return false; const p = this.lead(t, time); return w.cast(h, i, p[0], p[1]);
+    if (!ok || w.R() > .1 + this.nerve * .9) return false; const p = this.lead(t, time); return w.cast(h, i, p[0], p[1]);
   }
   private fight(foes: Hero[], ratio: number, hp: number) {
     const { w, h } = this, sc = (f: Hero) => D(f, h) * 55 + f.hp + f.shield + (f.def0.ranged ? -120 : 0), t = foes.sort((a, b) => sc(a) - sc(b))[0], d = D(t, h), kill = t.hp < h.atk * 3 + (h.cds[0] <= 0 ? w.scale(h, h.def0.kit[0], false) * .7 : 0), tw = this.tower(t.x, t.z), poke = d < 9; if (tw && !(kill && hp > .45 && t.hp / t.max < .25) && this.tanked(tw) < 3) { if (d < h.range + 1 && !this.tower(h.x, h.z)) { h.wish = t; h.chase = false; } else return false; }
@@ -70,3 +70,5 @@ export class Bot {
 }
 /** One controller per bot-driven hero. */
 export function makeBots(w: World, skip: Hero | null, skill: [number, number] = [1, 1]) { const minds = [new TeamMind(w, 0), new TeamMind(w, 1)]; return w.heroes.filter(h => h !== skip).map(h => new Bot(w, h, minds[h.team], skill[h.team])); }
+/** Runs every bot, in an order that alternates at random so that no side always acts first */
+export function thinkAll(bots: Bot[], w: World) { const back = Math.imul(w.tick + w.salt + 77, 0x9E3779B1) >>> 31, n = bots.length; for (let i = 0; i < n; i++) bots[back ? n - 1 - i : i].think(); }
