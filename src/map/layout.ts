@@ -24,7 +24,7 @@ const near = (p: P[], x: number, z: number) => { let d = 1e9; for (let i = 1; i 
 export const laneD = (x: number, z: number) => Math.min(near(PATHS[0], x, z), near(PATHS[1], x, z), near(PATHS[2], x, z));
 export const riverD = (x: number, z: number) => Math.min(near(RIVER, x, z), hyp(x - 22, z - 22) - 2.4, hyp(x + 22, z + 22) - 2.4);
 export const baseD = (x: number, z: number) => Math.min(hyp(x + B, z - B), hyp(x - B, z + B));
-export const inRiver = (x: number, z: number) => riverD(x, z) < 5.4 && laneD(x, z) > 4;
+export const inRiver = (x: number, z: number) => riverD(Math.min(x, z), Math.max(x, z)) < 5.4 && laneD(x, z) > 4;
 export const campD = (x: number, z: number) => Math.min(...CAMPS.map(c => hyp(x - c[1][0], z - c[1][1])));
 export function rng(seed: number) { let s = seed | 0 || 1; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export interface Prop { x: number; z: number; r: number; s: number; rot: number; edge: boolean; kind: 'tree' | 'rock'; v: number }

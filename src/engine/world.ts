@@ -53,7 +53,7 @@ export class World {
     CORE.forEach(([x, z], i) => { const u = new Unit('core', i, x, z); u.max = u.hp = 5500; u.def = 25; u.atk = 240; u.range = 9; u.as = .8; u.r = 3; u.locked = true; this.cores.push(u); this.units.push(u); });
     this.camps = CAMPS.map(([kind, p, side]) => ({ kind, p, side, at: 14, u: null }));
   }
-  private place(h: Hero) { const [x, z] = SPAWN[h.team], a = h.slot * 1.257; h.x = h.px = x + Math.sin(a) * 2.6; h.z = h.pz = z + Math.cos(a) * 2.6; h.dir = h.team ? -.785 : 2.356; }
+  private place(h: Hero) { const [x, z] = SPAWN[h.team], a = h.slot * 1.257; const p = Math.sin(a) * 2.6, q = Math.cos(a) * 2.6; h.x = h.px = x + (h.team ? q : p); h.z = h.pz = z + (h.team ? p : q); h.dir = h.team ? -.785 : 2.356; }
   /** Recomputes everything that comes from role, level, items and buffs. */
   stats(h: Hero) {
     const b = BASE[h.role], s = h.def0.baseStats, sum = s.power + s.speed + s.defense, p = s.power / sum * 3 - 1, sp = s.speed / sum * 3 - 1, d = s.defense / sum * 3 - 1, l = h.lvl - 1, k = h.tune, old = h.max; let atk = 0, pow = 0, hp = 0, def = 0, as = 0, ms = 0; h.crit = h.clan === 'Banditini' ? .1 : 0; h.cdr = h.clan === 'Drinkellini' ? .1 : 0; h.ls = 0; h.pen = 0; h.hpr = 0;
@@ -220,7 +220,7 @@ export class World {
     for (let i = 0; i < n; i++) { const a = this.units[i]; if (!a.alive || a.kind === 'tower' || a.kind === 'core') continue; for (let j = i + 1; j < n; j++) { const b = this.units[j]; if (!b.alive || b.kind === 'tower' || b.kind === 'core' || a.dash || b.dash) continue; const dx = b.x - a.x, m = (a.r + b.r) * .85; if (dx > m || dx < -m) continue; const dz = b.z - a.z, d = hyp(dx, dz); if (d < m && d > .001) { const wa = a.kind === 'boss' || a.kind === 'camp' ? 0 : b.kind === 'boss' || b.kind === 'camp' ? 1 : a.kind === b.kind ? .5 : a.kind === 'hero' ? .15 : .85, k = (m - d) / d * .35; a.x -= dx * k * wa; a.z -= dz * k * wa; b.x += dx * k * (1 - wa); b.z += dz * k * (1 - wa); } } }
     this.projectiles(); if (this.tick % 15 === 0) this.units = this.units.filter(u => u.alive || u.kind === 'hero' || u.kind === 'tower' || u.kind === 'core');
   }
-  private bump(u: Unit, b: Unit, r: number) { const dx = u.x - b.x, dz = u.z - b.z, m = r + u.r * .7; if (dx > m || dx < -m || dz > m || dz < -m) return; const d = hyp(dx, dz); if (d < m && d > .001) { const k = (m - d) / d; u.x += dx * k + dz * k * .25; u.z += dz * k - dx * k * .25; } }
+  private bump(u: Unit, b: Unit, r: number) { const dx = u.x - b.x, dz = u.z - b.z, m = r + u.r * .7; if (dx > m || dx < -m || dz > m || dz < -m) return; const d = hyp(dx, dz); if (d < m && d > .001) { const k = (m - d) / d, w = b.x > b.z ? k * .25 : -k * .25; u.x += dx * k + dz * w; u.z += dz * k - dx * w; } }
   private projectiles() {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i]; s.life -= TICK; let end = s.life <= 0; if (s.to) { const t = s.to, dx = t.x - s.x, dz = t.z - s.z, d = hyp(dx, dz), v = s.speed * TICK; if (!t.alive) end = true; else if (d < v + t.r * .6) { this.land(s.src, t, s.dmg, s.crit); end = true; } else { s.vx = dx / d * s.speed; s.vz = dz / d * s.speed; s.x += dx / d * v; s.z += dz / d * v; } }
