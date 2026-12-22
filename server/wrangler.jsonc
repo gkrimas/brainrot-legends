@@ -1,0 +1,8 @@
+{
+  // Deploy with `npm run server:deploy`. SERVER_SECRET is stored as a secret on Cloudflare, never here.
+  "name": "brainrot-legends", "main": "worker.ts", "compatibility_date": "2026-10-01",
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "RoomDO" }, { "name": "QUEUE", "class_name": "QueueDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO", "QueueDO"] }],
+  "vars": { "SUPABASE_URL": "", "SUPABASE_KEY": "", "ORIGINS": "https://brainrot-legends.vercel.app" },
+  "observability": { "enabled": true }
+}

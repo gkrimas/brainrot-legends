@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json",
     "sheets": "node tools/sheets.mjs",
     "maze": "esbuild tools/maze.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/maze.mjs --log-level=error && node node_modules/.cache/maze.mjs",
     "builds": "esbuild tools/builds.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/builds.mjs --log-level=error && node node_modules/.cache/builds.mjs",
@@ -14,7 +14,11 @@
     "beasts": "esbuild tools/beasts.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/beasts.mjs --log-level=error && node node_modules/.cache/beasts.mjs",
     "toys": "esbuild tools/toys.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/toys.mjs --log-level=error && node node_modules/.cache/toys.mjs",
     "dano": "esbuild tools/dano.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/dano.mjs --log-level=error && node node_modules/.cache/dano.mjs",
-    "balance": "esbuild tools/balance.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/balance.mjs --log-level=error && node node_modules/.cache/balance.mjs"
+    "balance": "esbuild tools/balance.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/balance.mjs --log-level=error && node node_modules/.cache/balance.mjs",
+    "online": "esbuild tools/online.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/online.mjs --log-level=error && node node_modules/.cache/online.mjs",
+    "same": "esbuild tools/same.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/same.mjs --log-level=error && node node_modules/.cache/same.mjs",
+    "server": "node tools/server.mjs dev",
+    "server:deploy": "node tools/server.mjs deploy"
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.1",
@@ -24,6 +28,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
@@ -33,6 +38,7 @@
     "meshoptimizer": "^1.3.0",
     "sharp": "^0.35.6",
     "typescript": "^5.6.0",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "wrangler": "^4.177.0"
   }
 }

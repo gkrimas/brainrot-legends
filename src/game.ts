@@ -1,5 +1,9 @@
 // Glue: owns the match, the scene and the input, and turns simulation events into light, sound and words.
+import { obey, type Order } from './engine/orders';
 import * as T from 'three';
+import { Account } from './net/account';
+import { Link } from './net/link';
+import type { Replica } from './net/replica';
 import { HOLE, PARRY, STILL } from './engine/beasts';
 import { thinkAll, makeBots, type Bot } from './ai/laneBots';
 import { HERO, ROSTER, type HeroDef, type Role } from './data/roster50';
@@ -22,65 +26,100 @@ import { Controls } from './input/controls';
 import { sfx } from './audio/sfx';
 export interface Call { id: number; text: string; sub: string; tone: 'good' | 'bad' | 'gold' | 'info'; big: boolean; hero?: string; t: number }
 export interface Feed { id: number; a: Hero | null; b: Hero | null; at: string; bt: string; ta: number; tb: number; t: number; note: string }
-export type Screen = 'boot' | 'menu' | 'draft' | 'vs' | 'match' | 'end';
+export type Screen = 'boot' | 'menu' | 'online' | 'draft' | 'vs' | 'match' | 'end';
 export type Level = 'facil' | 'normal' | 'dificil';
 export interface Prefs { quality: Quality; vol: number; music: number; voice: boolean; shake: boolean; names: boolean; mode: 'auto' | 'touch' | 'pc'; level: Level; side: number; quickCast: boolean; autoUp: boolean; edge: boolean }
+const r2 = (v: number) => Math.round(v * 100) / 100;
 const KEY = 'brainrot-legends', DEF: Prefs = { quality: isTouch ? 'low' : 'mid', vol: .7, music: .45, voice: true, shake: true, names: true, mode: 'auto', level: 'normal', side: 0, quickCast: true, autoUp: false, edge: true };
 const CAST_AT = [-41, 37] as const, CAST: [string, number, number][] = [['tung', -.3, 4], ['tralalero', 2.4, 3.2], ['cappuccino', -2.3, 1.7], ['bombardino', .7, -2], ['patapim', 4.3, .6]];
 const SKILL: Record<Level, [number, number]> = { facil: [.85, .35], normal: [.85, .75], dificil: [.8, 1] };
 export class Game {
-  stage: Stage; arena = new Arena(); crowd = new Crowd(); fx: Fx; over: Overlay; sfx = sfx; loop: Loop; ctl: Controls; world: World | null = null; me: Hero | null = null; bots: Bot[] = []; av = new Map<number, Avatar>(); screen: Screen = 'boot'; prefs: Prefs; ui = { scores: false, shop: false, menu: false }; calls: Call[] = []; feed: Feed[] = []; load = { v: 0, text: 'Acordando o Tung Tung Tung…' }; endAt = 0; result: 'win' | 'lose' | '' = ''; mvp: Hero | null = null; autoLock = true; picks: { id: string; team: number; role: Role; spells: [Spell, Spell]; build?: string[] }[] = []; private subs = new Set<() => void>(); private n = 0; private fogT = 0; private hudT = 0; private show = new Showcase(); private lowT = 0; private scale = 1; private low = 0; ready = false; denyAt: Record<number, number> = {}; private twins = new Map<number, Avatar>(); why = ''; private whyT = 0; private auto = false; seed = 0; private killer: Hero | null = null;
+  stage: Stage; arena = new Arena(); crowd = new Crowd(); fx: Fx; over: Overlay; sfx = sfx; loop: Loop; ctl: Controls; world: World | null = null; me: Hero | null = null; bots: Bot[] = []; av = new Map<number, Avatar>(); screen: Screen = 'boot'; prefs: Prefs; ui = { scores: false, shop: false, menu: false }; calls: Call[] = []; feed: Feed[] = []; load = { v: 0, text: 'Acordando o Tung Tung Tung…' }; endAt = 0; result: 'win' | 'lose' | '' = ''; mvp: Hero | null = null; autoLock = true; picks: { id: string; team: number; role: Role; spells: [Spell, Spell]; build?: string[]; nick?: string }[] = []; private subs = new Set<() => void>(); private n = 0; private fogT = 0; private hudT = 0; private show = new Showcase(); private lowT = 0; private scale = 1; private low = 0; ready = false; denyAt: Record<number, number> = {}; private twins = new Map<number, Avatar>(); why = ''; private whyT = 0; private auto = false; seed = 0; private killer: Hero | null = null;
+  /** side played in this match */ side = 0; private loading = false; /** playing back what was missed */ catching = false;
+  acc = new Account(() => this.poke());
+  link = new Link(this.acc, {
+    changed: () => this.poke(),
+    room: v => { if (v.phase === 'lobby' && this.screen !== 'online') { this.screen = 'online'; this.poke(); } else if (v.phase === 'draft' && this.screen !== 'draft') { this.screen = 'draft'; this.showcase(this.mine); sfx.play('horn', .6); this.link.look(this.mine); } },
+    start: r => this.enlist(r), over: () => { void this.acc.load().catch(() => { /* the ranking shows it later */ }); },
+    ended: (why, code) => { if (code !== 'soft' && this.screen !== 'menu' && this.screen !== 'online' && !this.result) this.leave('online'); this.alert(why); }
+  });
+  /** The connection, while a match is going on through it */
+  get net() { return this.link.live ? this.link : null; }
+  alert(t: string) { this.warn = t; const k = ++this.n; this.warnK = k; this.poke(); setTimeout(() => { if (this.warnK === k) { this.warn = ''; this.poke(); } }, 6000); } private warnK = 0;
   constructor(public canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
-    let p = { ...DEF }; try { p = { ...p, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* storage blocked */ } const q = new URLSearchParams(location.search).get('q'); this.auto = new URLSearchParams(location.search).has('auto'); if (q === 'low' || q === 'mid' || q === 'high') p.quality = q; this.prefs = p; this.stage = new Stage(canvas, p.quality); this.fx = new Fx(p.quality === 'low' ? 700 : 1800); this.over = new Overlay(overlay, this.stage); this.stage.scene.add(this.arena.group, this.crowd.group, this.fx.group); this.loop = new Loop(() => this.tick(), (a, dt, t) => this.draw(a, dt, t)); this.ctl = new Controls(this); this.ctl.clickFx = (x, z, foe) => { this.fx.d.spawn(4, x, z, .95, foe ? '#ff4a3a' : '#7dff8a', .38, 1, 1.6); }; this.apply(); addEventListener('resize', () => { this.stage.resize(this.scale); this.poke(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.live && !this.ui.menu) this.toggleMenu(true); });
+    let p = { ...DEF }; try { p = { ...p, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* storage blocked */ } const q = new URLSearchParams(location.search).get('q'); this.auto = new URLSearchParams(location.search).has('auto'); if (q === 'low' || q === 'mid' || q === 'high') p.quality = q; this.prefs = p; this.stage = new Stage(canvas, p.quality); this.fx = new Fx(p.quality === 'low' ? 700 : 1800); this.over = new Overlay(overlay, this.stage); this.stage.scene.add(this.arena.group, this.crowd.group, this.fx.group); this.loop = new Loop(() => this.tick(), (a, dt, t) => this.draw(a, dt, t)); this.ctl = new Controls(this); this.ctl.clickFx = (x, z, foe) => { this.fx.d.spawn(4, x, z, .95, foe ? '#ff4a3a' : '#7dff8a', .38, 1, 1.6); }; this.apply(); addEventListener('resize', () => { this.stage.resize(this.scale); this.poke(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.live && !this.ui.menu && !this.net) this.toggleMenu(true); });
   }
   sub(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f); }; }
   poke() { for (const f of this.subs) f(); }
   get playing() { return this.screen === 'match'; }
   get live() { return this.screen === 'match' && !this.ui.menu && !!this.world && this.world.over < 0; }
   set(p: Partial<Prefs>) { Object.assign(this.prefs, p); try { localStorage.setItem(KEY, JSON.stringify(this.prefs)); } catch { /* storage blocked */ } this.apply(); this.poke(); }
-  private apply() { const p = this.prefs; sfx.set(p.vol, p.music); sfx.voice = p.voice; if (!p.voice) sfx.hush(); if (this.me) { this.me.auto = p.autoUp; } this.stage.reduce = !p.shake; this.over.names = p.names; if (p.mode !== 'auto') this.ctl.mode = p.mode; if (p.quality !== this.stage.q) this.stage.setQuality(p.quality); this.fx.p.dens = p.quality === 'low' ? .55 : 1; }
+  private apply() { const p = this.prefs; sfx.set(p.vol, p.music); sfx.voice = p.voice; if (!p.voice) sfx.hush(); if (this.me && this.playing && this.me.auto !== p.autoUp) this.order(['n', p.autoUp ? 1 : 0]); this.stage.reduce = !p.shake; this.over.names = p.names; if (p.mode !== 'auto') this.ctl.mode = p.mode; if (p.quality !== this.stage.q) this.stage.setQuality(p.quality); this.fx.p.dens = p.quality === 'low' ? .55 : 1; }
   async boot() {
     this.loop.start(); let n = 0; const step = (t: string) => { n++; this.load = { v: Math.min(.97, n / 3), text: t }; this.poke(); }; const q = this.prefs.quality; step('Pintando a selva da Aura…'); await this.arena.load(q, () => step('Plantando árvores do lore…')); await this.crowd.load(q === 'high'); step('Chamando a tropa…'); this.world = this.demo(); this.stage.r.compile(this.stage.scene, this.stage.cam); this.ready = true; this.screen = 'menu'; this.poke(); void this.gather(); void this.show.prepare(this.stage);
   }
   private band: Avatar[] = []; private wave = 0;
   /** Famous faces standing in the arena behind the menu */
-  private async gather() { const me = ++this.wave, ids = this.prefs.quality === 'low' ? CAST.slice(0, 3) : CAST; for (const [id, x, z] of ids) { const a = await makeHero(HERO[id], this.prefs.quality === 'high').catch(() => null); if (!a) continue; if (me !== this.wave || (this.screen !== 'menu' && this.screen !== 'draft')) return; const px = CAST_AT[0] + x, pz = CAST_AT[1] + z; a.root.position.set(px, H(px, pz), pz); a.root.scale.setScalar(1.15); a.dance = 1.6; this.band.push(a); this.stage.scene.add(a.root); } }
+  private async gather() { const me = ++this.wave, ids = this.prefs.quality === 'low' ? CAST.slice(0, 3) : CAST; for (const [id, x, z] of ids) { const a = await makeHero(HERO[id], this.prefs.quality === 'high').catch(() => null); if (!a) continue; if (me !== this.wave || (this.screen !== 'menu' && this.screen !== 'online' && this.screen !== 'draft')) return; const px = CAST_AT[0] + x, pz = CAST_AT[1] + z; a.root.position.set(px, H(px, pz), pz); a.root.scale.setScalar(1.15); a.dance = 1.6; this.band.push(a); this.stage.scene.add(a.root); } }
   private pose(dt: number, t: number) { this.band.forEach((a, i) => { a.yaw = .24 + (CAST_AT[0] - 1 - a.root.position.x) * .07 + Math.sin(t * .5 + i) * .08; if (a.dance <= 0 && Math.random() < dt * .09) a.dance = 1.6; a.update(t, dt, 0, 0, false, true); this.fx.d.put(0, a.root.position.x, a.root.position.z, 1.5, 1.5, 0, '#000', .9); }); }
   private demo() { const w = new World([], 7); w.quiet = true; return w; }
   showcase(id: string | null) { this.show.side = this.screen === 'end' ? .22 : -.043; void this.show.set(id); }
   /** Fills both teams around the player's pick */
   compose(id: string, role: Role, spells: [Spell, Spell], build?: string[]) {
-    const R = rng(this.seed = (Date.now() & 0xffffff) + 1), side = this.prefs.side, used = new Set([id]), roles: Role[] = ['EXP', 'Mid', 'Gold', 'Selva', 'Roamer'], pick = (r: Role) => { const l = ROSTER.filter(h => h.role === r && !used.has(h.id)), h = l[Math.floor(R() * l.length)]; used.add(h.id); return h.id; }; const out: Game['picks'] = []; for (const t of [0, 1]) for (const r of roles) { const mine = t === side && r === role; out.push({ id: mine ? id : pick(r), team: t, role: r, spells: mine ? spells : PAIR[r], build: mine ? build : undefined }); } this.picks = out; return out;
+    const R = rng(this.seed = (Date.now() & 0xffffff) + 1), side = this.side = this.prefs.side, used = new Set([id]), roles: Role[] = ['EXP', 'Mid', 'Gold', 'Selva', 'Roamer'], pick = (r: Role) => { const l = ROSTER.filter(h => h.role === r && !used.has(h.id)), h = l[Math.floor(R() * l.length)]; used.add(h.id); return h.id; }; const out: Game['picks'] = []; for (const t of [0, 1]) for (const r of roles) { const mine = t === side && r === role; out.push({ id: mine ? id : pick(r), team: t, role: r, spells: mine ? spells : PAIR[r], build: mine ? build : undefined }); } this.picks = out; return out;
+  }
+  /** The server says the match is on: loads it, or, coming back after a drop, puts the new copy in place of the old one */
+  private enlist(r: Replica) {
+    if (this.loading) return; if (this.screen === 'match' && this.me && this.seed === r.start.seed) { this.world = r.world; this.me = r.world.heroes[r.start.seat]; this.bots = r.bots; this.fx.sp.clear(); this.ctl.reset(); this.poke(); return; }
+    const me = r.start.seats[r.start.seat]; this.picks = r.start.seats; this.seed = r.start.seed; this.side = me.team; this.mine = me.id; void this.begin();
   }
   async begin() {
-    this.warn = ''; this.screen = 'vs'; this.load = { v: 0, text: 'Carregando brainrots…' }; this.poke(); const t0 = performance.now(); let n = 0; let made: Avatar[]; try { made = await Promise.all(this.picks.map(async p => { const a = await makeHero(HERO[p.id], this.prefs.quality === 'high'); n++; this.load = { v: n / 10, text: HERO[p.id].name }; this.poke(); return a; })); } catch { this.screen = 'draft'; this.showcase(this.mine); this.poke(); this.warn = 'Não deu para carregar os heróis. Confira a conexão e tente de novo.'; setTimeout(() => { this.warn = ''; this.poke(); }, 6000); this.poke(); return; } await new Promise(r => setTimeout(r, Math.max(0, 2600 - (performance.now() - t0)))); this.clear(); const w = this.world = new World(this.picks, this.seed), keep = new Set(this.picks.map(p => p.id)), me = this.me = w.heroes.find(h => h.team === this.prefs.side && h.def0.id === this.mine)!; me.bot = this.auto; me.auto = this.prefs.autoUp; this.bots = makeBots(w, this.auto ? null : me, this.prefs.side ? [...SKILL[this.prefs.level]].reverse() as [number, number] : SKILL[this.prefs.level]); w.heroes.forEach((h, i) => { this.av.set(h.id, made[i]); this.stage.scene.add(made[i].root); made[i].yaw = h.dir; made[i].root.scale.setScalar(BIG); }); this.band.forEach(a => this.stage.scene.remove(a.root)); this.band = []; this.stage.pitch = 52 * Math.PI / 180; this.stage.yaw = 0; this.stage.zoom = 1; this.show.forget(keep); release(id => id in HERO && !keep.has(id)); this.stage.locked = true; this.stage.view(me.x, me.z); this.stage.look.copy(this.stage.focus); this.stage.r.compile(this.stage.scene, this.stage.cam); this.ui = { scores: false, shop: false, menu: false }; this.loop.paused = false; this.loop.speed = 1; this.result = ''; this.mvp = null; this.squares = []; this.screen = 'match'; this.poke(); sfx.play('horn'); this.call('BEM-VINDO À ARENA DA AURA', 'Desligue o data center inimigo', 'gold', true); sfx.narrate(['c_hello'], true);
+    const online = !!this.link.rep; this.loading = true; this.warn = ''; this.result = ''; this.screen = 'vs'; this.load = { v: 0, text: 'Carregando brainrots…' }; this.poke(); const t0 = performance.now(); let n = 0, made: Avatar[];
+    try { made = await Promise.all(this.picks.map(async p => { const a = await makeHero(HERO[p.id], this.prefs.quality === 'high'); n++; this.load = { v: n / 10, text: HERO[p.id].name }; this.poke(); return a; })); } catch { this.loading = false; if (online) { this.link.leave(); this.screen = 'online'; } else this.screen = 'draft'; this.showcase(online ? null : this.mine); this.alert('Não deu para carregar os heróis. Confira a conexão e tente de novo.'); return; }
+    if (online) { this.link.ready(); this.load = { v: 1, text: 'Esperando os outros jogadores…' }; this.poke(); while (this.link.live && this.link.room?.phase === 'load') await new Promise(r => setTimeout(r, 80)); } else await new Promise(r => setTimeout(r, Math.max(0, 2600 - (performance.now() - t0)))); this.loading = false; const rep = this.link.rep; if (online && !rep) return;
+    this.clear(); const w = this.world = rep ? rep.world : new World(this.picks, this.seed), keep = new Set(this.picks.map(p => p.id)), me = this.me = rep ? w.heroes[rep.start.seat] : w.heroes.find(h => h.team === this.side && h.def0.id === this.mine)!;
+    if (rep) this.bots = rep.bots; else { me.bot = this.auto; me.auto = this.prefs.autoUp; this.bots = makeBots(w, this.auto ? null : me, this.side ? [...SKILL[this.prefs.level]].reverse() as [number, number] : SKILL[this.prefs.level]); }
+    w.heroes.forEach((h, i) => { this.av.set(h.id, made[i]); this.stage.scene.add(made[i].root); made[i].yaw = h.dir; made[i].root.scale.setScalar(BIG); }); this.band.forEach(a => this.stage.scene.remove(a.root)); this.band = []; this.stage.pitch = 52 * Math.PI / 180; this.stage.yaw = 0; this.stage.zoom = 1; this.show.forget(keep); release(id => id in HERO && !keep.has(id)); this.stage.locked = true; this.stage.view(me.x, me.z); this.stage.look.copy(this.stage.focus); this.stage.r.compile(this.stage.scene, this.stage.cam);
+    this.ui = { scores: false, shop: false, menu: false }; this.loop.paused = false; this.loop.speed = 1; this.loop.steady = online; this.mvp = null; this.squares = []; this.ctl.reset(); this.screen = 'match'; if (online && this.prefs.autoUp) this.order(['n', 1]); this.poke(); sfx.play('horn'); this.call('BEM-VINDO À ARENA DA AURA', 'Desligue o data center inimigo', 'gold', true); sfx.narrate(['c_hello'], true);
   }
   mine = 'tung'; warn = '';
   private clear() { for (const a of [...this.av.values(), ...this.twins.values()]) { this.stage.scene.remove(a.root); a.meshes.forEach(m => { (m.material as T.Material).dispose(); (m as T.SkinnedMesh).skeleton?.dispose(); }); } this.av.clear(); this.twins.clear(); this.fx.sp.clear(); this.crowd.life.clear(); this.calls = []; this.feed = []; this.arena.towers.forEach(t => { t.fall = t.fall ? .001 : 0; }); this.stage.dead = this.stage.hurt = 0; }
-  leave() { sfx.hush(); this.clear(); this.band.forEach(a => this.stage.scene.remove(a.root)); this.band = []; this.me = null; this.world = this.demo(); this.arena.update(this.world, 0, 0); this.screen = 'menu'; this.loop.paused = false; this.loop.speed = 1; this.ui = { scores: false, shop: false, menu: false }; this.poke(); void this.gather(); }
-  toggleMenu(on = !this.ui.menu) { this.ui.menu = on; this.ui.shop = false; this.loop.paused = on; this.poke(); }
+  leave(to: Screen = 'menu') { if (this.link.mode !== 'idle') this.link.leave(); this.result = ''; this.catching = false; this.loop.steady = false; sfx.hush(); this.clear(); this.band.forEach(a => this.stage.scene.remove(a.root)); this.band = []; this.me = null; this.world = this.demo(); this.arena.update(this.world, 0, 0); this.screen = to; this.loop.paused = false; this.loop.speed = 1; this.ui = { scores: false, shop: false, menu: false }; this.poke(); void this.gather(); }
+  toggleMenu(on = !this.ui.menu) { this.ui.menu = on; this.ui.shop = false; this.loop.paused = on && !this.net; this.poke(); }
   setLock(v: boolean) { if (this.stage.locked === v) return; this.stage.locked = v; this.autoLock = true; this.poke(); }
   // player actions
-  cast(i: number, x: number, z: number) { const m = this.me!; if (!this.world!.cast(m, i, x, z)) this.deny(i); }
-  spell(slot: number, x: number, z: number) { if (!this.world!.useSpell(this.me!, x, z, slot)) this.deny(4 + slot, this.me!.spellCds[slot] > 0 ? '' : 'Nenhum alvo por perto'); }
-  ward(x: number, z: number) { if (this.me && this.live) if (this.world!.ward(this.me, x, z)) sfx.play('spell', .5); else this.deny(6, 'Sem sentinelas: aguarde a recarga'); }
-  use(slot: number, x: number, z: number) { const m = this.me; if (!m || !this.live || !m.items[slot]) return; if (!this.world!.useItem(m, slot, x, z)) this.deny(10 + slot); }
-  up(i: number) { const m = this.me; if (m && this.live && this.world!.up(m, i)) { sfx.play('lvl', .5); this.fx.pillar(m.x, m.z, '#ffe28a', .5); } this.poke(); }
-  recall() { if (this.me && this.live && this.world!.startRecall(this.me)) sfx.play('recall'); }
+  /** Every command of the player goes through here: at once in a match alone, through the server online */
+  order(o: Order): boolean { if (!this.me || !this.world) return false; if (this.net) return this.net.order(o); return obey(this.world, this.me, o); }
+  cast(i: number, x: number, z: number) { if (!this.order(['c', i, r2(x), r2(z)])) this.deny(i); }
+  spell(slot: number, x: number, z: number) { if (!this.order(['d', slot, r2(x), r2(z)])) this.deny(4 + slot, this.me!.spellCds[slot] > 0 ? '' : 'Nenhum alvo por perto'); }
+  ward(x: number, z: number) { const m = this.me; if (m && this.live) if (m.wards > 0 && this.order(['e', r2(x), r2(z)])) sfx.play('spell', .5); else this.deny(6, 'Sem sentinelas: aguarde a recarga'); }
+  use(slot: number, x: number, z: number) { const m = this.me; if (!m || !this.live || !m.items[slot]) return; if (!this.order(['u', slot, r2(x), r2(z), m.items[slot]])) this.deny(10 + slot); }
+  up(i: number) { const m = this.me; if (m && this.live && this.world!.canUp(m, i) && this.order(['l', i])) { sfx.play('lvl', .5); this.fx.pillar(m.x, m.z, '#ffe28a', .5); } this.poke(); }
+  recall() { const m = this.me; if (m && this.live && m.recall <= 0 && this.order(['b'])) sfx.play('recall'); }
   deny(i: number, why = '') { this.denyAt[i] = performance.now(); sfx.play('deny'); if (why) { this.why = why; this.whyT = 1.6; } this.poke(); }
-  dance() { const m = this.me; if (m?.alive) { this.av.get(m.id)!.dance = 3.4; this.fx.pillar(m.x, m.z, '#ffd84a', .7); this.over.text(m.x, m.z, 3.4, '+AURA', '#ffd84a', 22, 1.3); for (let i = 0; i < 8; i++) this.fx.p.add(S.six, m.x, H(m.x, m.z) + 1.5, m.z, { v: [(Math.random() - .5) * 5, 4 + Math.random() * 3, (Math.random() - .5) * 5], g: 7, life: 1.2, s: .9, c: '#ffd84a', rot: Math.random() - .5, add: .2, hot: 1.1 }); } }
-  buy(id: string) { const m = this.me; if (!m || !this.playing) return; const why = this.world!.why(m, id); if (!why && this.world!.buy(m, id)) sfx.play('buy'); else this.deny(20, why); this.poke(); }
+  dance() { if (this.net) this.order(['t']); else if (this.me) this.jig(this.me); }
+  jig(m: Hero) { if (m.alive) { this.av.get(m.id)!.dance = 3.4; this.fx.pillar(m.x, m.z, '#ffd84a', .7); this.over.text(m.x, m.z, 3.4, '+AURA', '#ffd84a', 22, 1.3); for (let i = 0; i < 8; i++) this.fx.p.add(S.six, m.x, H(m.x, m.z) + 1.5, m.z, { v: [(Math.random() - .5) * 5, 4 + Math.random() * 3, (Math.random() - .5) * 5], g: 7, life: 1.2, s: .9, c: '#ffd84a', rot: Math.random() - .5, add: .2, hot: 1.1 }); } }
+  buy(id: string) { const m = this.me; if (!m || !this.playing) return; const why = this.world!.why(m, id); if (!why && this.order(['y', id])) sfx.play('buy'); else this.deny(20, why); this.poke(); }
   /** What sits in each of the six squares, as the player arranged them. The match itself only knows the list of items. */
   private squares: string[] = [];
   /** For each square, the position of its item in `me.items`, or -1. New items take the first free square. */
   bag(): number[] { const l = this.me?.items ?? [], left = new Set(l.keys()), out = [-1, -1, -1, -1, -1, -1]; for (let s = 0; s < 6; s++) for (const i of left) if (l[i] === this.squares[s]) { out[s] = i; left.delete(i); break; } for (const i of left) { const s = out.indexOf(-1); if (s >= 0) out[s] = i; } this.squares = out.map(i => i < 0 ? '' : l[i]); return out; }
   swap(a: number, b: number) { if (a === b || a < 0 || b < 0 || a > 5 || b > 5) return; this.bag(); const s = this.squares; [s[a], s[b]] = [s[b], s[a]]; sfx.play('click', .6); this.poke(); }
-  sell(i: number) { if (this.me && this.world!.sell(this.me, i)) sfx.play('gold'); this.poke(); }
+  sell(i: number) { const id = this.me?.items[i]; if (id && this.order(['v', i, id])) sfx.play('gold'); this.poke(); }
   /** Best thing the purse can pay for right now, then the item being built */
   suggest(): string[] { const m = this.me; if (!m) return []; const w = this.world!, a = w.nextItem(m), b = w.goal(m); return [...new Set([a, b])].filter((x): x is string => !!x); }
   quick(i: number) { const s = this.suggest()[i]; if (s) this.buy(s); }
   call(text: string, sub: string, tone: Call['tone'], big = false, hero?: string) { this.calls.push({ id: ++this.n, text, sub, tone, big, hero, t: 0 }); if (this.calls.length > 3) this.calls.shift(); this.poke(); }
-  private tick() { const w = this.world; if (!w) return; if (this.screen === 'match') { if (!this.auto) this.ctl.update(1 / 30); if (w.over < 0) thinkAll(this.bots, w); w.update(); for (const e of w.ev) this.event(e, w); w.ev.length = 0; } }
+  /** One step of the match. False: online, and the next turn has not arrived yet */
+  private tick(): boolean {
+    const w = this.world; if (!w || this.screen !== 'match') return true; if (!this.auto) this.ctl.update(1 / 30); const net = this.net;
+    if (net) {
+      net.flush(); const r = net.rep!; if (w.over >= 0) return true;
+      if (r.behind > 22 || this.catching && r.behind > 3) { this.catching = true; const t = performance.now(); let over = -1; while (performance.now() - t < 12 && r.behind > 3 && r.tick()) { for (const e of w.ev) if (e.t === 'over') over = e.team; w.ev.length = 0; } this.stage.view(this.me!.x, this.me!.z); if (over >= 0) this.finish(over, w); if (r.behind <= 3) { this.catching = false; this.crowd.life.clear(); this.poke(); } return true; }
+      this.catching = false; this.loop.speed = r.behind > 5 ? 1.35 : r.behind > 2 ? 1.1 : r.behind < 1 ? .96 : 1; if (!r.tick((s, o) => { if (o[0] === 't') this.jig(w.heroes[s]); })) return false;
+    } else { if (w.over < 0) thinkAll(this.bots, w); w.update(); }
+    for (const e of w.ev) this.event(e, w); w.ev.length = 0; return true;
+  }
   private flashed: object | null = null; /** times the creature was explained, and sound clocks */ private spooked = 0; private pulse = 0; private creak = 14;
   private hear(x: number, z: number): [number, number] { const l = this.stage.look, d = Math.hypot(x - l.x, z - l.z); return [Math.max(0, 1 - d / 26), (x - l.x) / 18]; }
   private event(e: Ev, w: World) {

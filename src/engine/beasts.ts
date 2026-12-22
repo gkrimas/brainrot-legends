@@ -1,5 +1,6 @@
 // Moves of the jungle monsters and bosses. Every one is announced on the floor and asks for one clear answer:
 // walk out, walk in, step aside, stand still, or parry (hit the monster at the flash). Failing hurts, answering well opens the monster up.
+import { sin, cos, atan2 } from './dmath';
 import { Hero, TICK, type Unit, type World } from './world';
 import { hyp } from '../map/layout';
 export type Move = 'slam' | 'ring' | 'charge' | 'rain' | 'pounce' | 'still' | 'parry';
@@ -21,7 +22,7 @@ const prey = (w: World, u: Unit, r: number, x = u.x, z = u.z) => w.units.filter(
 export function beast(w: World, u: Unit): boolean {
   const boss = u.kind === 'boss', set = SETS[u.sub]; if (!set) return false; let a = u.act;
   if (!a) {
-    if (!u.tgt || (u.actCd -= TICK) > 0 || u.wind > 0 || hyp(u.tgt.x - u.x, u.tgt.z - u.z) > 9.5) return false; const [m, name] = set[u.actN++ % set.length], t = u.tgt, dir = Math.atan2(t.x - u.x, t.z - u.z), big = boss ? 1 : 0;
+    if (!u.tgt || (u.actCd -= TICK) > 0 || u.wind > 0 || hyp(u.tgt.x - u.x, u.tgt.z - u.z) > 9.5) return false; const [m, name] = set[u.actN++ % set.length], t = u.tgt, dir = atan2(t.x - u.x, t.z - u.z), big = boss ? 1 : 0;
     a = u.act = { m, name, t: 0, dur: (m === 'still' || m === 'parry' ? 1.45 : m === 'ring' ? 1.5 : m === 'rain' ? .8 : 1.15) + big * .1, x: m === 'pounce' ? t.x : u.x, z: m === 'pounce' ? t.z : u.z, dir, r: m === 'slam' ? 4 + big * 1.8 : m === 'ring' ? 6.4 + big * 2 : m === 'charge' ? 1.3 + big * .6 : m === 'rain' ? 1.7 + big * .6 : m === 'pounce' ? 2.6 : m === 'still' ? 8.5 + big * 1.5 : 1.6 + big, far: m === 'charge' ? 8.5 + big : 0, to: t, pads: [], hit: new Set(), early: new Set(), seed: w.tick * 31 + u.id, fired: false };
     u.actCd = boss ? 4.6 : 5.2; u.dir = dir; u.path = []; say(w, u, 'start'); return true;
   }
@@ -35,7 +36,7 @@ export function beast(w: World, u: Unit): boolean {
     case 'still': say(w, u, 'fire'); for (const o of prey(w, u, a.r)) if (a.early.has(o.id)) hurt(o, 'stun', .9); return end();
     case 'parry': { say(w, u, 'fire'); if (a.to.alive && hyp(a.to.x - u.x, a.to.z - u.z) < 9) hurt(a.to, 'stun', .8); return end(); }
     case 'pounce': { const k = Math.min(1, (a.t - a.dur) / .22); if (!a.fired) { a.fired = true; a.pads.push({ x: u.x, z: u.z, at: 0, hit: false }); } const p = a.pads[0]; u.x = p.x + (a.x - p.x) * k; u.z = p.z + (a.z - p.z) * k; if (k < 1) return true; say(w, u, 'fire', a.x, a.z); for (const o of prey(w, u, a.r, a.x, a.z)) hurt(o, 'up', .5); if (!a.hit.size) open(1.1); return end(); }
-    case 'charge': { const v = 21 * TICK, x = u.x, z = u.z; u.x += Math.sin(a.dir) * v; u.z += Math.cos(a.dir) * v; u.dir = a.dir; u.moving = true; if (!a.fired) { a.fired = true; say(w, u, 'fire'); } for (const o of prey(w, u, a.r + .3)) hurt(o, 'up', .7); if (hyp(x - a.x, z - a.z) > a.far || a.t > a.dur + .6) { if (!a.hit.size) open(1.9); return end(); } return true; }
+    case 'charge': { const v = 21 * TICK, x = u.x, z = u.z; u.x += sin(a.dir) * v; u.z += cos(a.dir) * v; u.dir = a.dir; u.moving = true; if (!a.fired) { a.fired = true; say(w, u, 'fire'); } for (const o of prey(w, u, a.r + .3)) hurt(o, 'up', .7); if (hyp(x - a.x, z - a.z) > a.far || a.t > a.dur + .6) { if (!a.hit.size) open(1.9); return end(); } return true; }
   }
   return end();
 }
@@ -53,12 +54,12 @@ export function watch(w: World) { w.mon.length = 0; for (const u of w.units) if 
 /** What a bot should do about the moves around it: a point to walk to, 'stay', or null for nothing. `wits` is how often it reads the move right. */
 export function answer(w: World, h: Hero, wits: number): [number, number] | 'stay' | null {
   for (const u of w.mon) {
-    const a = u.act; if (!a || !u.alive || h.team === u.team) continue; const dx = h.x - u.x, dz = h.z - u.z, d = hyp(dx, dz) || 1; if (d > 12 || a.t < .28 || Math.abs(Math.sin(a.seed * 12.9898 + h.id * 78.233) * 43758.5453) % 1 > wits) continue; const nx = dx / d, nz = dz / d;
+    const a = u.act; if (!a || !u.alive || h.team === u.team) continue; const dx = h.x - u.x, dz = h.z - u.z, d = hyp(dx, dz) || 1; if (d > 12 || a.t < .28 || Math.abs(sin(a.seed * 12.9898 + h.id * 78.233) * 43758.5453) % 1 > wits) continue; const nx = dx / d, nz = dz / d;
     switch (a.m) {
       case 'slam': if (d < a.r + h.r + .3) return [u.x + nx * (a.r + 2), u.z + nz * (a.r + 2)]; break;
       case 'ring': if (d > a.r * HOLE - .7 && d < a.r + 2) return [u.x + nx * a.r * HOLE * .55, u.z + nz * a.r * HOLE * .55]; break;
       case 'pounce': { const ex = h.x - a.x, ez = h.z - a.z, e = hyp(ex, ez); if (e < a.r + h.r + .2) return e > .2 ? [h.x + ex / e * 3.4, h.z + ez / e * 3.4] : [h.x + nx * 3.4, h.z + nz * 3.4]; break; }
-      case 'charge': { const s = dx * Math.cos(a.dir) - dz * Math.sin(a.dir), f = dx * Math.sin(a.dir) + dz * Math.cos(a.dir); if (f > -1 && f < a.far + 2 && Math.abs(s) < a.r + h.r + .4) { const k = s < 0 ? -1 : 1; return [h.x + Math.cos(a.dir) * k * 3, h.z - Math.sin(a.dir) * k * 3]; } break; }
+      case 'charge': { const s = dx * cos(a.dir) - dz * sin(a.dir), f = dx * sin(a.dir) + dz * cos(a.dir); if (f > -1 && f < a.far + 2 && Math.abs(s) < a.r + h.r + .4) { const k = s < 0 ? -1 : 1; return [h.x + cos(a.dir) * k * 3, h.z - sin(a.dir) * k * 3]; } break; }
       case 'rain': if (a.pads.some(p => !p.hit && hyp(p.x - h.x, p.z - h.z) < a.r + h.r)) { const k = a.seed % 2 ? 1 : -1; return [h.x - nz * k * 3.2 + nx * .4, h.z + nx * k * 3.2 + nz * .4]; } break;
       case 'still': if (d < a.r + .5 && a.t > a.dur - STILL - .2) return 'stay'; break;
       case 'parry': if (a.t > a.dur - PARRY + .12 && (a.to === h || d < 5)) parry(w, h); break;

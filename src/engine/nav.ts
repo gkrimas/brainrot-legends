@@ -8,6 +8,7 @@ WALLS.forEach((w, i) => { for (let z = Math.floor(Math.min(w.z, w.z2) + M) - 2; 
 let phase = 0, blocked = grids[0];
 /** Follows the match clock. True when the maze has just changed */
 export function mazeTick(t: number): boolean { const p = phaseAt(t); if (p === phase) return false; phase = p; blocked = grids[p]; return t > .1; }
+export function setMaze(p: number) { phase = p; blocked = grids[p]; }
 const cell = (x: number, z: number) => Math.max(0, Math.min(N - 1, Math.floor(z + M))) * N + Math.max(0, Math.min(N - 1, Math.floor(x + M)));
 /** Pushes a body out of trees, rocks and the map border. */
 export function collide(u: { x: number; z: number }, r = .5) {

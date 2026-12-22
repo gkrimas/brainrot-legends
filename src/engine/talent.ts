@@ -1,4 +1,5 @@
 // Runs the hero passives of data/passives.ts. World calls these hooks; none of them draws or keeps time by itself.
+import { cos, atan2 } from './dmath';
 import { LAST_ATK, PASSIVES, type Gain } from '../data/passives';
 import { hyp } from '../map/layout';
 import { Hero, TICK, Unit, type World } from './world';
@@ -20,7 +21,7 @@ export function deal(w: World, h: Hero, t: Unit, raw: number, skill: boolean): n
 /** Damage left after the target's passive; -1 = dodged */
 export function take(w: World, src: Unit, h: Hero, raw: number, skill: boolean): number {
   const p = h.pa, tower = solid(src); if (!tower && p.blur && w.R() < p.blur) return -1; if (!tower && !skill && (p.dodge && w.R() < p.dodge || p.mist && h.pt > 0 && w.R() < p.mist.p)) return -1;
-  if (p.back && !tower) { const a = Math.atan2(src.x - h.x, src.z - h.z) - h.dir; if (Math.cos(a) < -.1) raw *= 1 - p.back; } if (p.block && !tower) raw = Math.max(raw * .35, raw - p.block - h.lvl * 1.2); return raw;
+  if (p.back && !tower) { const a = atan2(src.x - h.x, src.z - h.z) - h.dir; if (cos(a) < -.1) raw *= 1 - p.back; } if (p.block && !tower) raw = Math.max(raw * .35, raw - p.block - h.lvl * 1.2); return raw;
 }
 /** After damage landed on the hero */
 export function hurtBy(w: World, src: Unit | null, h: Hero, n: number, skill: boolean) {

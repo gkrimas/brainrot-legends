@@ -38,6 +38,24 @@ npm run dev
 | Loja, placar | P, Tab | botão de ouro, ícone |
 | Câmera | Y solta, Espaço centraliza, F1 a F5 aliados | tocar no minimapa |
 
+## Online
+
+- **Contas:** usuário, senha e um e-mail que só serve para recuperar a conta. Ficam no Supabase (`supabase/schema.sql`); o navegador nunca lê as tabelas direto, só as funções que o arquivo libera.
+- **Partidas:** servidor no Cloudflare Workers com Durable Objects (`server/`). Cada navegador manda só as ordens do jogador. O servidor roda a mesma simulação, devolve as ordens de todos em turnos (15 por segundo) e só o resultado dele vale.
+- **Sala com código:** até 5 contra 5 entre amigos, com bots nas vagas. Não mexe no ranking.
+- **Fila aberta:** junta quem estiver esperando. Com dez pessoas começa na hora; se faltar gente, começa em até 25 segundos com bots. É a única que vale Aura.
+- **Aura:** ganhar de gente vale bem mais que ganhar de bots, vencer alguém com mais Aura vale mais, e abandonar custa 30. A conta está em `src/net/aura.ts`.
+- **Queda de conexão:** um bot assume em 8 segundos e o jogador volta para o mesmo lugar, mesmo se fechar a página.
+
+Para rodar as próprias contas e partidas:
+
+1. Crie um projeto no Supabase e execute `supabase/schema.sql` no SQL Editor.
+2. Guarde lá só o resumo do segredo do servidor: `insert into private.keys values ('server', '<sha256 do segredo em hexadecimal>')`.
+3. Em `server/wrangler.jsonc`, preencha `SUPABASE_URL`, `SUPABASE_KEY` (a chave pública) e `ORIGINS`. Depois rode `npx wrangler secret put SERVER_SECRET --config server/wrangler.jsonc` e `npm run server:deploy`.
+4. Gere o site com `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_SERVER`. Sem essas três variáveis, o jogo sai só com o treino contra bots.
+
+Site e servidor precisam sair da mesma versão do código: regras diferentes são recusadas com um aviso para atualizar a página. `npm run online` testa o servidor sem navegador, e `npm run same` confere que a simulação dá o mesmo resultado em todo motor de JavaScript.
+
 ## Equilíbrio
 
 Medido em 400 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 49% de vitórias, heróis entre 37% e 62% (cerca de 80 partidas cada: o desvio medido foi 5,9 pontos, e só a sorte já daria 5,6), duração mediana de 9min36. Entre bots, a equipe do jogador vence 93% no Noob e 64% no Sigma (160 partidas por nível); no Aura infinita, 46% em 80 partidas, medidas antes do último ajuste.
