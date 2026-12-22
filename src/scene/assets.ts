@@ -10,7 +10,7 @@ async function retry<A>(f: () => Promise<A>, n = 3): Promise<A> { for (let i = 0
 export const image = (url: string) => retry(() => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.crossOrigin = "anonymous"; i.src = base + url; }));
 export const portrait = (id: string) => `${base}portraits/${id}.webp`;
 export const itemIcon = (id: string) => `${base}items/${id}.webp`;
-export const GROUND = ['grass', 'path', 'cobble', 'river', 'dire', 'direpath', 'marble', 'obsidian', 'cliff'];
+export const GROUND = ['mat', 'lane', 'dash', 'river', 'carpet', 'arcade', 'vinyl', 'obsidian', 'pool'];
 /** Colour + height of all ground tiles in one array texture */
 export async function groundTiles(n: number, aniso: number) {
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })!; c.width = c.height = n; const d = new Uint8Array(n * n * 4 * GROUND.length);

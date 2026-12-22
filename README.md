@@ -13,20 +13,26 @@ npm run dev
 
 ## O jogo
 
-- **50 heróis** modelados no Blender, cada um com vida, ataque, passiva de clã e três habilidades próprias.
-- **Nove clãs** com passiva: Oceanini, Bombardini, Drinkellini, Animalini, Musichini, Foodini, Robotini, Banditini e Cosmicini.
-- **Mapa** simétrico com rotas EXP, Mid e Gold, 18 torres, dois Núcleos do Algoritmo, selva com Hyperfocus e Double Aura, Sigma Crab (2:00) e Gigachad Titan (8:00).
+- **50 heróis** modelados no Blender. Cada um tem quatro habilidades próprias (Q, W, E, R), passiva própria e passiva de clã. Você escolhe o que upar a cada nível: Tung Tung cresce a cada nível, por exemplo.
+- **Dois mundos**: o lado azul é um circuito inflável de game show; o vermelho é um labirinto de escritórios amarelos em que as paredes mudam a cada 18 s; o rio entre eles é uma piscina de bolinhas.
+- **Data centers**: a base de cada lado é um data center de IA com nomes de paródia, ocidentais no azul e chinesas no vermelho.
+- **Tropas** próprias de cada lado: crianças de olhos arregalados no celular contra bonecos de bloco sem skin, com magos e catapultas.
+- **Monstros com golpes**: todo golpe é avisado no chão e pede uma resposta: sair, chegar perto, sair da frente, não parar ou ficar parado. No brilho dourado, atacar dá *parry*: o monstro fica tonto e leva 35% a mais de dano.
+- **Loja** com 80 itens em árvores de construção, três rotas recomendadas por função, compra rápida e venda.
+- **Torres** que batem cada vez mais forte em quem entra sozinho. Sigma Crab a partir de 1:15, Gigachad Titan por volta de 5:20.
 - **Dia e noite**: à noite os heróis enxergam menos.
-- **Loja** com 12 itens, compra rápida, placar, MVP e três níveis de bot.
 
 | Ação | PC | Celular |
 |---|---|---|
-| Andar | WASD ou botão direito | arrastar no lado esquerdo |
-| Atacar | Espaço ou clique | botão grande |
-| Habilidades | Q, E, R (segure para mirar) | toque, ou arraste para mirar |
-| Feitiço, regeneração, base | F, G, B | botões menores |
-| Loja, compra rápida, placar | P, 1 e 2, Tab | botão de ouro, cartões, ícone |
-| Câmera, dancinha | Y, T | ícone |
+| Andar | botão direito | arrastar no lado esquerdo |
+| Atacar | botão direito no alvo, ou A + clique | botão grande; os menores miram só tropas ou só torres |
+| Habilidades | Q W E R (segure para mirar, solte para usar) | toque, ou arraste para mirar |
+| Upar habilidade | Shift + Q W E R, ou o botão + | botão + |
+| Feitiços | D, F | botões menores |
+| Itens, sentinela, base | 1 2 3 5 6 7, 4, B | botões menores |
+| Parar, segurar posição | S, H | soltar o analógico |
+| Loja, placar | P, Tab | botão de ouro, ícone |
+| Câmera | Y solta, Espaço centraliza, F1 a F5 aliados | tocar no minimapa |
 
 ## Equilíbrio
 
@@ -34,13 +40,15 @@ Medido em 900 partidas de bot contra bot, com sementes que não foram usadas no 
 
 ## Código
 
-- `src/engine/`: simulação (30 passos por segundo, com semente), caminhos e laço principal
+- `src/engine/`: simulação (30 passos por segundo, com semente), execução das habilidades (`cast.ts`), passivas (`talent.ts`), golpes dos monstros (`beasts.ts`) e caminhos
 - `src/ai/laneBots.ts`: bots por função
-- `src/data/`: heróis, itens e ajuste de equilíbrio
+- `src/data/`: heróis, habilidades descritas como dados (`kits.ts`), passivas, itens e ajuste de equilíbrio
 - `src/map/`, `src/scene/`, `src/entities/`, `src/effects/`: arena, luz, personagens e efeitos
 - `src/ui/`, `src/input/`, `src/audio/`: telas, controles e som sintetizado
 - `tools/blender/`: scripts que esculpem, texturizam e exportam tudo (`pip install bpy scikit-image`)
 - `tools/pack.mjs`, `tools/icons.mjs`: compactam modelos e ícones para a web
+- `npm run beasts`: confere que a resposta certa evita todo o dano de cada golpe de monstro
+- `npm run dano`: dano de cada herói por função e nível
 - `npm run balance`: joga partidas de bot contra bot e mostra as taxas de vitória; com `-- --tune` ajusta `src/data/balance.ts`
 
 O ranking e os nomes das habilidades vêm de brainrotcharacters.net (`docs/leaderboard-2026-12-21.tsv`). Projeto de fã: os personagens pertencem aos seus criadores.

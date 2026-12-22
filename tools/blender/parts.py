@@ -36,6 +36,6 @@ def witchhat(y,z,s=1,col='#4a2470',x=0):
 def build(ns,argv):
     out,face=argv[1],argv[2]
     for n in argv[3:]:
-        t=time.time(); reset(); ns[n](); a=time.time()-t; w=n.startswith('w_'); mob=any(b.name.startswith(('leg','arm','spin','head','whl')) for o in OBJ for b in o.vertex_groups); finish(os.path.join(out,n+'.glb'),size=(1024 if CAPT[0]>8000 else 512) if w else 1024,face=os.path.join(face,n+'.png') if w else None,cam=CAM.get(n),bones=mob or not w); print('DONE',n,round(a),round(time.time()-t),os.path.getsize(os.path.join(out,n+'.glb'))//1024,'KB',flush=True)
+        t=time.time(); reset(); ns[n](); a=time.time()-t; w=n.startswith('w_'); mob=any(b.name.startswith(('leg','arm','spin','head','whl')) for o in OBJ for b in o.vertex_groups); finish(os.path.join(out,n+'.glb'),size=(1024 if CAPT[0]>8000 or 'wall' in n or 'arch' in n else 512) if w else 1024,face=os.path.join(face,n+'.png') if w else None,cam=CAM.get(n),bones=mob or not w); print('DONE',n,round(a),round(time.time()-t),os.path.getsize(os.path.join(out,n+'.glb'))//1024,'KB',flush=True)
 import sys,os,time
 CAM={}

@@ -62,7 +62,7 @@ def mesh(ps, k, cell, cut=None, disp=None):
 
 # ---------- procedural materials ----------
 def lin(h): c=[int(h[i:i+2],16)/255 for i in (1,3,5)]; return [((x+.055)/1.055)**2.4 if x>.04045 else x/12.92 for x in c]+[1]
-MATS={}
+MATS={}; STRIPE=[1.05]
 def material(fin, col, col2=None, paint=()):
     key=(fin,col,col2,repr(paint))
     if key in MATS: return MATS[key]
@@ -125,7 +125,7 @@ def material(fin, col, col2=None, paint=()):
     elif fin=='moss':
         g=noise((1,1,1),9,6,.7); f=noise((1,1,1),34,3); c=mix(ramp(g,[(.3,col2 or '#2b4514'),(.55,col),(.75,'#a8c24a')]),ramp(f,[(.3,.55),(.65,1.)]),.7); bump(math_('ADD',g,f),1.,.07); ro=.9
     elif fin=='melon':
-        a=nd('ShaderNodeTexGradient',gradient_type='RADIAL'); r=nd('ShaderNodeMapping'); r.inputs['Rotation'].default_value=(math.pi/2,0,0); L.new(co,r.inputs['Vector']); w=noise((1,1,1),3.4,5,.65); q=math_('ADD',a.outputs[1],math_('MULTIPLY',w,.0)); L.new(r.outputs['Vector'],a.inputs['Vector']); sn=math_('SINE',math_('ADD',math_('MULTIPLY',a.outputs[1],6.2832*11),math_('MULTIPLY',w,3.2)),0); c=mix(ramp(sn,[(.0,'#163c12'),(.3,'#24591a'),(.44,'#7fb23c'),(.9,'#a9cf5a')]),ramp(noise((1,1,1),14,4),[(.3,.78),(.7,1.)]),.7); ro=.28
+        a=nd('ShaderNodeTexGradient',gradient_type='RADIAL'); r=nd('ShaderNodeMapping'); r.inputs['Rotation'].default_value=(math.pi/2,0,0); r0=nd('ShaderNodeMapping'); r0.inputs['Location'].default_value=(0,-.55,-1.7); L.new(co,r0.inputs['Vector']); L.new(r0.outputs['Vector'],r.inputs['Vector']); w=noise((1,1,1),3.4,5,.65); q=math_('ADD',a.outputs[1],math_('MULTIPLY',w,.0)); L.new(r.outputs['Vector'],a.inputs['Vector']); sn=math_('SINE',math_('ADD',math_('MULTIPLY',a.outputs[1],6.2832*11),math_('MULTIPLY',w,3.2)),0); c=mix(ramp(sn,[(.0,'#163c12'),(.3,'#24591a'),(.44,'#7fb23c'),(.9,'#a9cf5a')]),ramp(noise((1,1,1),14,4),[(.3,.78),(.7,1.)]),.7); ro=.28
     elif fin=='peel':
         g=noise((1,1,1),30,2); c=mix(ramp(big,[(.3,col2 or col),(.7,col)]),ramp(g,[(.35,.85),(.6,1.)]),.6); bump(g,.35,.02); ro=.36
     elif fin=='coir':
@@ -141,6 +141,14 @@ def material(fin, col, col2=None, paint=()):
     elif fin=='eye': ro=.06
     elif fin=='iris': g=noise((1,1,1),26,4); c=mix(col,ramp(g,[(.35,.35),(.65,1.)]),.8); ro=.06
     elif fin=='stone': g=noise((1,1,1),3.2,7,.68); cr=noise((1,1,1),1.3,6,.72,.6); c=mix(ramp(big,[(.32,col2 or col),(.62,col)]),ramp(g,[(.3,.62),(.6,1.),(.78,1.12)]),.75); c=mix(c,ramp(cr,[(.485,1.),(.5,.45),(.515,1.)]),.45); bump(g,.5,.06); ro=.78
+    elif fin=='wallpaper': # yellowed office wallpaper with faint chevrons and damp stains
+        sp=nd('ShaderNodeSeparateXYZ'); L.new(co,sp.inputs[0]); u=math_('ADD',sp.outputs[0],sp.outputs[1]); st=math_('ADD',math_('MULTIPLY',math_('SINE',math_('MULTIPLY',u,15.7),0),.5),.5); ch=math_('ADD',math_('MULTIPLY',math_('SINE',math_('ADD',math_('MULTIPLY',sp.outputs[2],17.),math_('MULTIPLY',math_('ABSOLUTE',math_('SINE',math_('MULTIPLY',u,7.85),0),0),2.4)),0),.5),.5); c=mix(mix(ramp(st,[(.3,col2 or '#b89a3e'),(.7,col)]),ramp(ch,[(.3,.8),(.6,1.)]),.8),ramp(noise((1,1,1),.9,5,.6),[(.4,'#8a7440'),(.5,'#ffffff')]),.55); ro=.8
+    elif fin=='tub': # upright red and white stripes round the y axis
+        a=nd('ShaderNodeTexGradient',gradient_type='RADIAL'); L.new(co,a.inputs['Vector']); c=ramp(math_('FRACT',math_('MULTIPLY',a.outputs[1],10.),0),[(.0,col),(.49,col),(.51,col2),(.99,col2),(1.,col)]); ro=.4
+    elif fin=='candy': # crisp diagonal bands of col and col2
+        sp=nd('ShaderNodeSeparateXYZ'); L.new(co,sp.inputs[0]); u=math_('ADD',math_('ADD',sp.outputs[0],math_('MULTIPLY',sp.outputs[1],-1.)),sp.outputs[2]); c=mix(ramp(math_('FRACT',math_('ADD',math_('MULTIPLY',u,STRIPE[0]),20.),0),[(.0,col),(.485,col),(.515,col2),(.985,col2),(1.,col)]),ramp(noise((1,1,1),3,2),[(.3,.93),(.7,1.)]),.6); ro=.34
+    elif fin=='dash': # block top with short white strokes
+        b=nd('ShaderNodeTexBrick',i_Scale=1,i_Mortar_Size=.36,i_Mortar_Smooth=.04,i_Brick_Width=1.75,i_Row_Height=.86); L.new(mp((1,1,1)),b.inputs['Vector']); c=mix(col,'#fffbe4',ramp(b.outputs[1],[(.0,1.),(.12,0.)]),'MIX'); ro=.36
     elif fin=='rubber': g=noise((1,1,1),24,3); c=mix(col,ramp(g,[(.3,.8),(.7,1.)]),.6); bump(g,.12,.01); ro=.5
     else: ro=.35
     for q in paint: # crisp painted patches: (ellipsoid, colour, edge softness, wobble)
@@ -208,11 +216,12 @@ def lathe(prof,fin,col,x=0,z=0,seg=48,col2=None,R=None,at=(0,0,0)):
     v=np.array(v); 
     if R is not None: v=v@rotm(R).T
     o=put(v+np.array(at),f,fin,col,col2); return o
-def _foot(x,y,z,s=1,col='#d99a78',fin='skin',ry=0,side=1,ankle=.5,cell=.03,toes=5,nail='#f0c9b4'):
+def _foot(x,y,z,s=1,col='#d99a78',fin='skin',ry=0,side=1,ankle=.5,cell=.03,toes=5,nail=None):
+    if nail is None: nail='#%02x%02x%02x'%tuple(int(int(col[i:i+2],16)*.72+255*.28*w) for i,w in((1,1.),(3,.93),(5,.86))) # a lighter tone of the same skin, so it reads as a nail and not as a white dot
     c,sn=math.cos(ry),math.sin(ry); P=lambda a,b,d:(x+(a*c+d*sn)*s,y+b*s,z+(-a*sn+d*c)*s); ps=[C(*P(0,.2,-.22),*P(0,.17,.2),.17*s,.16*s),C(*P(-.07,.13,.12),*P(.08,.12,.34),.13*s,.12*s),C(*P(0,.2,-.15),*P(0,ankle,-.14),.15*s,.115*s),C(*P(0,.42,-.12),*P(0,.24,.2),.1*s,.09*s),E(*P(.1,.34,-.14),.05*s),E(*P(-.1,.34,-.14),.05*s)]; q=[]
-    for i in range(toes): a=(-.16+i*.32/(toes-1)); L=.6-abs(i-(0 if side>0 else toes-1))*.045; r=(.078 if i==(0 if side>0 else toes-1) else .055); ps+=[C(*P(a*.95,.1,.34),*P(a*1.22,.075,L),r*s,r*s*.95)]; q.append((P(a*1.23,.075+r*.72,L+.02),r*s*.62))
+    for i in range(toes): a=(-.16+i*.32/(toes-1)); L=.6-abs(i-(0 if side>0 else toes-1))*.045; r=(.078 if i==(0 if side>0 else toes-1) else .055); ps+=[C(*P(a*.95,.1,.34),*P(a*1.22,.075,L),r*s,r*s*.95)]; q.append((P(a*1.24,.075+r*.55,L+.03),r*s*.8))
     G(col,ps,fin,.06*s,cell,ratio=.35)
-    for X,r in q: ball(*X,r,fin if fin=='wood' else 'eye',col if fin=='wood' else nail,sy=.45,seg=10)
+    for X,r in q: ball(*X,r,fin if fin=='wood' else 'eye',col if fin=='wood' else nail,sy=.62,seg=12)
 def _hand(x,y,z,s,col,fin,axis=(0,1,0)): # fist closed around something along axis
     ax=np.array(axis,float); ax/=np.linalg.norm(ax); f=np.array([0,0,1.])-ax*ax[2]; f/=np.linalg.norm(f)+1e-9; sd=np.cross(ax,f); c=np.array([x,y,z],float); ps=[C(*(c-ax*.09*s-f*.07*s),*(c+ax*.09*s-f*.07*s),.095*s)]
     for i in range(4): o=c+ax*(.135-.09*i)*s; ps+=chain([o-sd*.09*s-f*.06*s,o-sd*.12*s+f*.07*s,o+f*.125*s,o+sd*.1*s+f*.07*s],[.05*s]*4)
@@ -304,7 +313,7 @@ def pix(art,col,x0,y0,z,s,d,faces='f',stud=.3,fin='brick',m={}): # pixel art to 
             while j<len(row) and row[j]==ch: j+=1
             by.setdefault(ch,[]).append((x0+(i+j)/2*s,y0+(len(art)-r-.5)*s,z,(j-i)*s/2,s/2,d)); i=j
     for ch,bx in by.items(): bricks(bx,m.get(ch,col),s,stud,faces,fin,bev=.012)
-def reset(): CAPT[0]=22000; BONE[0]=None; PIV.clear(); NP[0]=0; bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); OBJ.clear()
+def reset(): CAPT[0]=22000; STRIPE[0]=1.05; BONE[0]=None; PIV.clear(); NP[0]=0; bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); OBJ.clear()
 def portrait(a,path,cam=None,size=384):
     s=bpy.context.scene; bb=np.array([v.co for v in a.data.vertices]); lo,hi=np.percentile(bb,1,axis=0),np.percentile(bb,99,axis=0); h=hi[2]-lo[2]; w=max(hi[0]-lo[0],(hi[1]-lo[1])*.6); c=(lo+hi)/2
     at,d=cam or ((c[0],c[1],c[2]+h*.06),max(h*1.25,w*1.16)); cd=bpy.data.cameras.new('c'); cd.lens=70; co=bpy.data.objects.new('c',cd); s.collection.objects.link(co); f=d*70/36; yaw=.42; pt=.16; co.location=(at[0]+math.sin(yaw)*math.cos(pt)*f,at[1]-math.cos(yaw)*math.cos(pt)*f,at[2]+math.sin(pt)*f)

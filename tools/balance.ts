@@ -1,5 +1,5 @@
 // Headless bot-vs-bot matches. `npm run balance` reports; `npm run balance -- --tune` also rewrites src/data/balance.ts.
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,13 @@ else {
     console.log(`round ${r + 1}: ${N} matches in ${((Date.now() - t0) / 1000).toFixed(0)}s | blue ${(100 * (1 - av(m => m.win))).toFixed(1)}% | minutes p10/50/90 ${[.1, .5, .9].map(q => T[Math.floor(q * (T.length - 1))].toFixed(1)).join('/')} | unfinished ${res.filter(m => m.t >= 1800).length} | kills ${av(m => m.k).toFixed(1)} | towers ${av(m => m.towers).toFixed(1)} | level ${av(m => m.lvl).toFixed(1)}`);
     console.log('  win% range', (wr[wr.length - 1].w * 100).toFixed(0), '-', (wr[0].w * 100).toFixed(0), '| spread sd', (Math.sqrt(wr.reduce((s, h) => s + (h.w - .5) ** 2, 0) / wr.length) * 100).toFixed(1), '| sampling sd', (50 / Math.sqrt(N / 5)).toFixed(1), '| top', wr.slice(0, 5).map(h => h.id + ' ' + (h.w * 100).toFixed(0)).join(', '), '| bottom', wr.slice(-5).map(h => h.id + ' ' + (h.w * 100).toFixed(0)).join(', '));
     if (r === rounds - 1) for (const role of ROLES) { const s = [0, 0, 0, 0, 0]; let n = 0; for (const m of res) for (const k in m.stat) if (k.endsWith('|' + role)) { m.stat[k].forEach((v, i) => s[i] += v); n++; } console.log('  ' + role.padEnd(7), 'KDA', s.slice(0, 3).map(v => (v / n).toFixed(1)).join('/'), 'damage', (s[3] / n).toFixed(0), 'gold/min', (s[4] / n).toFixed(0)); }
-    if (process.argv.includes('--tune')) { for (const h of ROSTER) TUNE[h.id] = +Math.max(.8, Math.min(1.2, (TUNE[h.id] ?? 1) * Math.exp(-th[h.id] * .13))).toFixed(3); writeFileSync('src/data/balance.ts', '// Per-hero power multipliers, written by `npm run balance -- --tune`. 1 = role baseline.\nexport const TUNE: Record<string, number> = ' + JSON.stringify(TUNE, null, 1).replace(/\n /g, ' ').replace('\n}', ' }') + ';\n'); }
+    if (process.argv.includes('--tune')) {
+      // Every match ever played by this engine counts: a hero's strength is c + K ln(multiplier), K shared by the role. Pooling the rounds keeps the numbers from bouncing around on noise.
+      const file = 'node_modules/.cache/tune.json', hist: { tune: Record<string, number>; m: [string[], string[], number][] }[] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []; hist.push({ tune: { ...TUNE }, m: res.map(m => [m.a, m.b, m.win]) }); writeFileSync(file, JSON.stringify(hist));
+      const c: Record<string, number> = {}, K: Record<string, number> = {}, role: Record<string, Role> = {}; for (const h of ROSTER) { c[h.id] = 0; K[h.role] = 5; role[h.id] = h.role; } const all = hist.flatMap(h => h.m.map(m => ({ m, l: h.tune }))), str = (id: string, l: Record<string, number>) => c[id] + K[role[id]] * Math.log(l[id] ?? 1), step = 1.6 / Math.max(20, all.length / 5);
+      for (let e = 0; e < 1500; e++) { const gc: Record<string, number> = {}, gk: Record<string, number> = {}; for (const { m, l } of all) { let z = 0; for (const i of m[0]) z += str(i, l); for (const i of m[1]) z -= str(i, l); const d = (m[2] ? 0 : 1) - 1 / (1 + Math.exp(-z)); for (const i of m[0]) { gc[i] = (gc[i] ?? 0) + d; gk[role[i]] = (gk[role[i]] ?? 0) + d * Math.log(l[i] ?? 1); } for (const i of m[1]) { gc[i] = (gc[i] ?? 0) - d; gk[role[i]] = (gk[role[i]] ?? 0) - d * Math.log(l[i] ?? 1); } } for (const i in gc) c[i] += step * (gc[i] - c[i] * 1.2); for (const k in gk) K[k] = Math.max(2, K[k] + step * 4 * (gk[k] - (K[k] - 5) * .15)); }
+      for (const h of ROSTER) TUNE[h.id] = +Math.max(.7, Math.min(1.4, Math.exp(-c[h.id] / K[h.role]))).toFixed(3); const v = Object.values(TUNE); console.log('  pooled', all.length, '| K', Object.entries(K).map(([k, x]) => k + ' ' + x.toFixed(1)).join(' '), '| multipliers', Math.min(...v), '-', Math.max(...v));
+      writeFileSync('src/data/balance.ts', '// Per-hero power multipliers, written by `npm run balance -- --tune`. 1 = role baseline.\nexport const TUNE: Record<string, number> = ' + JSON.stringify(TUNE, null, 1).replace(/\n /g, ' ').replace('\n}', ' }') + ';\n');
+    }
   }
 }

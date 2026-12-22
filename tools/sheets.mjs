@@ -1,0 +1,4 @@
+// `npm run sheets`: renders public/skills.webp and public/items.webp from the props, in a headless browser.
+import { createRequire } from 'node:module'; import { buildSync } from 'esbuild'; import { writeFileSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright'), js = buildSync({ entryPoints: ['tools/sheet/icons.ts'], bundle: true, format: 'iife', write: false, logLevel: 'error' }).outputFiles[0].text, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage(); p.on('pageerror', e => { console.error(e); process.exit(1); });
+await p.setContent('<body></body>'); await p.addScriptTag({ content: js }); for (const k of ['skills', 'items']) { const u = await p.evaluate(k => window[k](), k), d = Buffer.from(u.split(',')[1], 'base64'); writeFileSync(`public/${k}.webp`, d); console.log(k, (d.length / 1024 | 0) + ' kB'); } await b.close();

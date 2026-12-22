@@ -1,5 +1,6 @@
 // Map layout shared by the simulation and the renderer. Blue base is bottom-left (-x,+z), red is top-right.
 // Everything is mirrored across the river (x,z) -> (z,x), so both teams get exactly the same map.
+import { MAZE } from './maze';
 /** Math.hypot is several times slower in V8, and this runs millions of times per match */
 export const hyp = (a: number, b: number) => Math.sqrt(a * a + b * b);
 export const M = 62, B = 48;
@@ -28,13 +29,34 @@ export const inRiver = (x: number, z: number) => riverD(Math.min(x, z), Math.max
 export const campD = (x: number, z: number) => Math.min(...CAMPS.map(c => hyp(x - c[1][0], z - c[1][1])));
 export function rng(seed: number) { let s = seed | 0 || 1; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export interface Prop { x: number; z: number; r: number; s: number; rot: number; edge: boolean; kind: 'tree' | 'rock'; v: number }
-/** Solid trees and rocks. Clumps keep a clear gap between them so the jungle always stays walkable. */
+/** Maze walls of the jungles. Each stands in some of the three phases (bit 0, 1, 2); 7 = never moves. */
+export interface MazeWall { x: number; z: number; x2: number; z2: number; mask: number }
+export const PITCH = 6.2, PHASE = 18, WARN = 3, THICK = .5;
+const clearOf = (x: number, z: number, r: number) => Math.max(Math.abs(x), Math.abs(z)) < 46.5 && laneD(x, z) > 4.9 + r && riverD(x, z) > 5.4 + r && baseD(x, z) > 13.6 + r && campD(x, z) > 4.2 + r && BUSHES.every(b => hyp(x - b[0], z - b[1]) > b[2] + r + .2) && TOWERS.every(t => hyp(x - t[3][0], z - t[3][1]) > 3.2 + r);
+/** Cells you can stand on for one phase, from the border inwards: used to prove that nobody can be walled in */
+function sealed(walls: MazeWall[], solids: { x: number; z: number; r: number }[], phase: number): boolean {
+  const n = M * 2, b = new Uint8Array(n * n), up = walls.filter(w => w.mask >> phase & 1); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i + .5 - M, z = j + .5 - M; if (Math.max(Math.abs(x), Math.abs(z)) > 55.5 || up.some(w => seg(x, z, [w.x, w.z], [w.x2, w.z2]) < THICK + .8) || solids.some(p => hyp(p.x - x, p.z - z) < p.r + .8)) b[j * n + i] = 1; }
+  const q = [(48 + M) * n + 14], see = new Uint8Array(n * n); see[q[0]] = 1; while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) if (!b[c + d] && !see[c + d]) { see[c + d] = 1; q.push(c + d); } } for (let c = 0; c < n * n; c++) if (!b[c] && !see[c]) return true; return false;
+}
+export function carve(): MazeWall[] {
+  const R = rng(4242), out: MazeWall[] = [], n = 9, cand: MazeWall[] = []; for (let i = -n; i < n; i++) for (let j = -n; j <= n; j++) for (const v of [0, 1]) { const a = (v ? j : i) * PITCH + 1.5, b = (v ? i : j) * PITCH + 1.5, x2 = v ? a : a + PITCH, z2 = v ? b + PITCH : b; if (b < a || z2 < x2) continue; let ok = true; for (let k = 0; k <= 6; k++) if (!clearOf(a + (x2 - a) * k / 6, b + (z2 - b) * k / 6, THICK)) ok = false; if (ok) cand.push({ x: a, z: b, x2, z2, mask: 7 }); }
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  const masks = [7, 7, 1, 2, 4, 3, 5, 6, 1, 2, 4]; for (const w of cand) { if (R() < .22) continue; const q = { ...w, mask: masks[Math.floor(R() * masks.length)] }, t = [...out, q]; let bad = false; for (const f of [0, 1, 2]) if (q.mask >> f & 1 && sealed(t, [], f)) { bad = true; break; } if (!bad) out.push(q); }
+  return out;
+}
+/** Result of carve(), stored so that phones do not have to compute it (tools/maze.ts) */
+export const WALLS: MazeWall[] = MAZE.flatMap(([a, b, v, mask]) => { const x = a * PITCH + 1.5, z = b * PITCH + 1.5, x2 = x + (v ? 0 : PITCH), z2 = z + (v ? PITCH : 0); return [{ x, z, x2, z2, mask }, { x: z, z: x, x2: z2, z2: x2, mask }]; });
+export interface Prop { x: number; z: number; r: number; s: number; rot: number; edge: boolean; kind: 'tree' | 'rock'; v: number }
+/** Solid scenery: a few things inside the maze and a ring around the map */
 export const PROPS: Prop[] = (() => {
-  const R = rng(77), clumps: [number, number, number][] = [], out: Prop[] = [];
-  const free = (x: number, z: number, r: number) => laneD(x, z) > 5.4 + r && riverD(x, z) > 5.6 + r && baseD(x, z) > 13.5 + r && campD(x, z) > 4.6 + r && BUSHES.every(b => hyp(x - b[0], z - b[1]) > b[2] + r + .4) && TOWERS.every(t => hyp(x - t[3][0], z - t[3][1]) > 3 + r);
-  for (let i = 0; i < 16000; i++) { const r = (i < 5000 ? 1.6 : .5) + R() * 2.2, x = (R() - .5) * 2 * (B - 4), z = (R() - .5) * 2 * (B - 4); if (z < x || Math.max(Math.abs(x), Math.abs(z)) > B - 4 || !free(x, z, r) || clumps.some(c => hyp(c[0] - x, c[1] - z) < c[2] + r + 2.9)) continue; clumps.push([x, z, r]); }
-  const put = (x: number, z: number, both: boolean, edge = false) => { if (out.some(p => hyp(p.x - x, p.z - z) < (edge ? 2.4 : 1.6))) return; const kind = R() < .2 ? 'rock' as const : 'tree' as const, s = .85 + R() * .4, p = { x, z, r: .8, s, rot: R() * 6.28, edge, kind, v: R() < .5 ? 0 : 1 }; out.push(p); if (both) out.push({ ...p, x: z, z: x }); };
-  for (const [x, z, r] of clumps) { put(x, z, true); for (let i = 0; i < r * 9; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * r; put(x + Math.sin(a) * d, z + Math.cos(a) * d, true); } }
-  for (let i = 0; i < 2600; i++) { const x = (R() - .5) * 2 * (M - 1), z = (R() - .5) * 2 * (M - 1); if (z >= x && Math.max(Math.abs(x), Math.abs(z)) > B + 8.5 && baseD(x, z) > 17) put(x, z, true, true); }
+  const R = rng(77), out: Prop[] = [], put = (x: number, z: number, edge = false) => { if (out.some(p => hyp(p.x - x, p.z - z) < (edge ? 2.6 : 5))) return false; const p = { x, z, r: .8, s: .85 + R() * .4, rot: R() * 6.28, edge, kind: R() < .35 ? 'rock' as const : 'tree' as const, v: R() < .5 ? 0 : 1 }; out.push(p, { ...p, x: z, z: x }); return true; };
+  let n = 0; for (let i = 0; i < 6000 && n < 15; i++) { const x = (R() - .5) * 2 * (B - 3), z = (R() - .5) * 2 * (B - 3); if (z < x || !clearOf(x, z, 1.1) || WALLS.some(w => seg(x, z, [w.x, w.z], [w.x2, w.z2]) < 2.5)) continue; if (put(x, z)) n++; }
+  for (let i = 0; i < 2600; i++) { const x = (R() - .5) * 2 * (M - 1), z = (R() - .5) * 2 * (M - 1); if (z >= x && Math.max(Math.abs(x), Math.abs(z)) > B + 8.8 && baseD(x, z) > 17) put(x, z, true); }
   return out;
 })();
+/** Which maze layout stands at time t */
+export const phaseAt = (t: number) => Math.floor(t / PHASE) % 3;
+/** 0 = flat, 1 = fully up */
+export function wallUp(w: MazeWall, t: number): number { const k = Math.floor(t / PHASE), a = w.mask >> (k % 3) & 1, p = k ? w.mask >> ((k + 2) % 3) & 1 : a, f = Math.min(1, (t - k * PHASE) / .7); return a === p ? a : a ? f : 1 - f; }
+/** 0..1 while a wall is about to rise (1) or sink (-1) */
+export function wallWarn(w: MazeWall, t: number): number { const k = Math.floor(t / PHASE), left = (k + 1) * PHASE - t; if (left > WARN) return 0; const a = w.mask >> (k % 3) & 1, b = w.mask >> ((k + 1) % 3) & 1; return a === b ? 0 : (b ? 1 : -1) * (1 - left / WARN); }

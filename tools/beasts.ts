@@ -1,0 +1,13 @@
+// Checks every monster move: the right answer avoids all of its damage, the wrong one does not. `npm run beasts`
+import { World, TICK, type Unit } from '../src/engine/world';
+import { parry, type Move, type Act } from '../src/engine/beasts';
+const run = (sub: string, nth: number, what: (w: World, a: Act, u: Unit) => void) => {
+  const w = new World([{ id: 'patapim', team: 0 }, { id: 'tung', team: 1 }], 5); w.quiet = true; w.nextWave = 1e9; w.bossAt = 1e9; const h = w.heroes[0]; w.heroes[1].x = 55; w.heroes[1].z = -55; while (!w.camps.some(c => c.u)) w.update();
+  let u: Unit; if (sub === 'turtle' || sub === 'lord') { w.bossKind = sub; w.bossAt = 0; w.update(); u = w.boss!; } else u = w.camps.find(c => c.kind === sub && c.side === 0)!.u!; h.x = u.x + 2.6; h.z = u.z; h.ms = 5; u.tgt = h; u.aggro = 99; u.actN = nth; u.actCd = 0; u.atk = 60; u.cd = 99; let lost = 0, m: Move | '' = '', open = false, n = 0; h.max = h.hp = 5000;
+  while (n++ < 200) { u.cd = 99; h.wish = null; h.mx = h.mz = 0; if (u.act) { m = u.act.m; what(w, u.act, u); } const b = h.hp; w.update(); lost += Math.max(0, b - h.hp); if (u.openT > 0) open = true; if (m && !u.act) break; } return { m, lost: Math.round(lost), open };
+};
+const go = (w: World, x: number, z: number) => { const h = w.heroes[0], l = Math.hypot(x, z) || 1; h.mx = x / l; h.mz = z / l; };
+const GOOD: Record<Move, (w: World, a: Act, u: Unit) => void> = { slam: (w, a, u) => go(w, w.heroes[0].x - u.x, w.heroes[0].z - u.z), pounce: (w, a, u) => go(w, w.heroes[0].x - u.x, w.heroes[0].z - u.z), ring: () => { }, charge: (w, a) => go(w, Math.cos(a.dir), -Math.sin(a.dir)), rain: (w, a, u) => go(w, -(w.heroes[0].z - u.z), w.heroes[0].x - u.x), still: () => { }, parry: (w, a) => { if (a.t > a.dur - .3) parry(w, w.heroes[0]); } };
+const BAD: Record<Move, (w: World, a: Act, u: Unit) => void> = { slam: () => { }, pounce: () => { }, ring: (w, a, u) => { const h = w.heroes[0]; if (Math.hypot(h.x - u.x, h.z - u.z) < a.r * .8) go(w, h.x - u.x, h.z - u.z); }, charge: () => { }, rain: () => { }, still: (w, a) => go(w, Math.sin(a.t * 4), 1), parry: (w, a) => { if (a.t < .4) parry(w, w.heroes[0]); } };
+let bad = 0; for (const [sub, n] of [['small', 2], ['hyper', 3], ['double', 3], ['turtle', 4], ['lord', 4]] as [string, number][]) for (let i = 0; i < n; i++) { const g = run(sub, i, (w, a, u) => GOOD[a.m](w, a, u)), b = run(sub, i, (w, a, u) => BAD[a.m](w, a, u)), ok = g.lost === 0 && b.lost > 0; if (!ok) bad++; console.log(ok ? 'ok   ' : 'FALHA', sub.padEnd(7), String(g.m).padEnd(7), 'certo', g.lost, '| errado', b.lost, '| abre', g.open); }
+void TICK; process.exit(bad ? 1 : 0);

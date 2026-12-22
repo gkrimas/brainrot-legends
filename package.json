@@ -7,6 +7,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "sheets": "node tools/sheets.mjs",
+    "maze": "esbuild tools/maze.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/maze.mjs --log-level=error && node node_modules/.cache/maze.mjs",
+    "beasts": "esbuild tools/beasts.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/beasts.mjs --log-level=error && node node_modules/.cache/beasts.mjs",
+    "dano": "esbuild tools/dano.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/dano.mjs --log-level=error && node node_modules/.cache/dano.mjs",
     "balance": "esbuild tools/balance.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/balance.mjs --log-level=error && node node_modules/.cache/balance.mjs"
   },
   "dependencies": {

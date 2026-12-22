@@ -3,7 +3,7 @@ import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@
 const [src, out, kind, ...ids] = process.argv.slice(2), io = new NodeIO().registerExtensions(ALL_EXTENSIONS); await MeshoptSimplifier.ready; fs.mkdirSync(out, { recursive: true }); let tot = 0;
 const list = ids.length ? ids : fs.readdirSync(src).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4));
 for (const id of list) {
-  const d = await io.read(`${src}/${id}.glb`), tris = () => d.getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((s, p) => s + p.getIndices().getCount() / 3, 0), t0 = tris(), big = /tower|core|crab|titan/.test(id), goal = kind === 'heroes' ? 10500 : t0;
+  const d = await io.read(`${src}/${id}.glb`), tris = () => d.getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((s, p) => s + p.getIndices().getCount() / 3, 0), t0 = tris(), big = /tower|core|crab|titan|wall/.test(id), goal = kind === 'heroes' ? 10500 : t0;
   await d.transform(weld(), ...(t0 > goal ? [simplify({ simplifier: MeshoptSimplifier, ratio: goal / t0, error: .004 })] : []), dedup(), prune({ keepAttributes: false }));
   if (kind === 'heroes') for (const e of [.012, .03]) if (tris() > goal * 1.25) await d.transform(simplify({ simplifier: MeshoptSimplifier, ratio: goal / tris(), error: e }));
   await d.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }));
