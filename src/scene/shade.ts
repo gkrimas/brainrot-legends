@@ -8,6 +8,7 @@ export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uFog: { value: fog
 export const COMMON = /* glsl */`uniform float uTime,uNight,uFogOn,uGlow; uniform sampler2D uFog; uniform vec4 uHero; uniform vec3 uRimA; varying vec3 vWP;
 float fogAt(vec2 p){ return mix(1.,smoothstep(.02,.95,texture2D(uFog,p/128.+.5).r),uFogOn); }
 vec3 veil(vec3 c,float f){ float l=dot(c,vec3(.3,.59,.11)); return mix(mix(vec3(l),c,.45)*mix(vec3(.4,.43,.52),vec3(.34,.36,.5),uNight),c,f); }
+float by2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}float bayer(vec2 p){return by2(.5*p)*.25+by2(p)+.03;}
 float hash12(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }`;
 export const HGT = /* glsl */`uniform sampler2D uHgt; float hgt(vec2 p){ return texture2D(uHgt,(p+${WORLD.toFixed(1)})/${(WORLD * 2).toFixed(1)}*${((HN - 1) / HN).toFixed(6)}+${(.5 / HN).toFixed(6)}).r; }`;
 export interface SkinOpt { glow?: boolean; rim?: number; wind?: number; fade?: boolean; hero?: boolean; fogless?: boolean; sat?: number; parts?: boolean }
@@ -24,9 +25,9 @@ wq=instanceMatrix*wq;
 #endif
 wq=modelMatrix*wq; ${o.wind ? `{ float k=pow(max(0.,transformed.y),1.4)*${o.wind.toFixed(3)}*uWind; wq.x+=sin(uTime*1.3+wq.x*.35+wq.z*.2)*k+sin(uTime*3.7+wq.x*2.+transformed.y*3.)*k*.22; wq.z+=cos(uTime*1.1+wq.z*.3)*k*.7; }` : ''} vWP=wq.xyz; vec4 mvPosition=viewMatrix*wq; gl_Position=projectionMatrix*mvPosition;`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}${hu ? 'uniform vec3 uFlash,uTint,uRimC; uniform float uFade;' : ''}${o.parts ? 'varying vec4 vFx;' : ''}`);
-    if (o.fade) f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n{ vec2 d=(vViewPosition.xy/vViewPosition.z-uHero.xy/uHero.z)*vec2(1.,1.); float k=(1.-smoothstep(.07,.15,length(d)))*step(vViewPosition.z,-uHero.z-1.2); if(k*.82>hash12(floor(gl_FragCoord.xy))) discard; }`);
-    if (hu) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(uFade<hash12(floor(gl_FragCoord.xy))) discard;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=uTint;');
-    if (o.parts) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vFx.y<hash12(floor(gl_FragCoord.xy))) discard;');
+    if (o.fade) f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n{ vec2 d=(vViewPosition.xy/vViewPosition.z-uHero.xy/uHero.z)*vec2(1.,1.); float k=(1.-smoothstep(.07,.15,length(d)))*step(vViewPosition.z,-uHero.z-1.2); if(k*.82>bayer(gl_FragCoord.xy)) discard; }`);
+    if (hu) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(uFade<bayer(gl_FragCoord.xy)) discard;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=uTint;');
+    if (o.parts) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vFx.y<bayer(gl_FragCoord.xy)) discard;');
     if (o.glow) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n#ifdef USE_ROUGHNESSMAP\n{ float g=1.-texture2D(roughnessMap,vRoughnessMapUv).r; g=smoothstep(.12,1.,g); totalEmissiveRadiance+=diffuseColor.rgb*g*uGlow*(1.+uNight*.9); }\n#endif`);
     const rim = o.rim ?? .35; f = f.replace('#include <opaque_fragment>', `{ float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.); outgoingLight+=fr*${rim.toFixed(2)}*(diffuseColor.rgb*.75+.12)*${hu ? 'mix(uRimA,uRimC,.55)' : 'uRimA'}; ${hu ? 'outgoingLight=mix(outgoingLight,uFlash,saturate(max(uFlash.r,max(uFlash.g,uFlash.b))*.55*(.35+fr)));' : ''} ${o.parts ? 'outgoingLight+=vFx.x*vec3(1.,.85,.7)*.55;' : ''} ${o.fogless ? '' : 'outgoingLight=veil(outgoingLight,fogAt(vWP.xz));'} }\n#include <opaque_fragment>`);
     s.fragmentShader = f;

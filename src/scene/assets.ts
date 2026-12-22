@@ -3,7 +3,9 @@ import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 const loader = new GLTFLoader(); loader.register(p => { (p as any).textureLoader = new T.TextureLoader((p as any).options.manager); return { name: 'img-textures' } as any; });
 const cache = new Map<string, Promise<GLTF>>(), base = './';
-export const model = (id: string) => cache.get(id) ?? cache.set(id, retry(() => loader.loadAsync(`${base}models/${id}.glb`))).get(id)!;
+export const model = (id: string) => { let p = cache.get(id); if (!p) { p = retry(() => loader.loadAsync(`${base}models/${id}.glb`)); p.catch(() => cache.delete(id)); cache.set(id, p); } return p; };
+/** Frees the GPU memory of cached models that `drop` selects */
+export function release(drop: (id: string) => boolean) { for (const [id, p] of cache) if (drop(id)) { cache.delete(id); p.then(g => g.scene.traverse(o => { const m = o as T.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as T.MeshStandardMaterial; for (const t of [k.map, k.normalMap, k.roughnessMap, k.metalnessMap, k.aoMap, k.emissiveMap]) t?.dispose(); k.dispose(); }), () => { }); } }
 async function retry<A>(f: () => Promise<A>, n = 3): Promise<A> { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= n - 1) throw e; await new Promise(r => setTimeout(r, 400 * (i + 1))); } }
 export const image = (url: string) => retry(() => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.crossOrigin = "anonymous"; i.src = base + url; }));
 export const portrait = (id: string) => `${base}portraits/${id}.webp`;

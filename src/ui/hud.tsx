@@ -15,7 +15,7 @@ const Btn = (p: { on: () => void; c?: string; children: ComponentChildren; dis?:
 const Face = ({ id, c = '' }: { id: string; c?: string }) => <img class={'face ' + c} src={portrait(id)} alt={HERO[id].name} loading="lazy" draggable={false} style={{ '--c': ELEM[HERO[id].clan].a, '--d': HERO[id].colors[0] }} />;
 function Icon({ id, i, g }: { id: string; i: number; g: Game }) { const u = skillIcon(id, i, () => g.poke()); return u ? <img src={u} alt="" draggable={false} /> : <span class="noicon" style={{ background: ELEM[HERO[id].clan].a }} />; }
 export function App({ g }: { g: Game }) {
-  useGame(g); const s = g.screen; return <div class={`ui s-${s} ${g.ctl.mode}`}>{s === 'boot' && <Boot g={g} />}{s === 'menu' && <Menu g={g} />}{s === 'draft' && <Draft g={g} />}{s === 'vs' && <Versus g={g} />}{s === 'match' && <Match g={g} />}{s === 'end' && <End g={g} />}</div>;
+  useGame(g); const s = g.screen; return <div class={`ui s-${s} ${g.ctl.mode}`}>{s === 'boot' && <Boot g={g} />}{s === 'menu' && <Menu g={g} />}{s === 'draft' && <Draft g={g} />}{s === 'vs' && <Versus g={g} />}{s === 'match' && <Match g={g} />}{s === 'end' && <End g={g} />}{g.warn && <div class="warn" role="alert">{g.warn}</div>}</div>;
 }
 const Logo = ({ small }: { small?: boolean }) => <div class={'logo' + (small ? ' small' : '')}><b>BRAINROT</b><b>LEGENDS</b><i>BANG BANG · 5V5</i></div>;
 function Boot({ g }: { g: Game }) { return <div class="boot"><Logo /><div class="bar"><i style={{ width: `${g.load.v * 100}%` }} /></div><p>{g.load.text}</p></div>; }
