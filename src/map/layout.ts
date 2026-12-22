@@ -26,7 +26,7 @@ export const BUSHES: [number, number, number][] = both([[-13.5, 21, 2.3], [-42.5
 export interface Belt { x: number; z: number; x2: number; z2: number; w: number; len: number; dx: number; dz: number }
 export const BELT = 3.1;
 const belt = (x: number, z: number, x2: number, z2: number, w: number): Belt => { const len = hyp(x2 - x, z2 - z); return { x, z, x2, z2, w, len, dx: (x2 - x) / len, dz: (z2 - z) / len }; };
-export const BELTS: Belt[] = [...([[-54.7, 31, -54.7, -9, 1.35], [-32, 54.7, 9, 54.7, 1.35], [-39, 28.5, -39, 17.5, 1.45], [-28.5, 36, -15.5, 36, 1.45]] as [number, number, number, number, number][]).flatMap(([a, b, c, d, w]) => [belt(a, b, c, d, w), belt(b, a, d, c, w)]), belt(-5, -5, -15.5, -15.2, 1.5), belt(5, 5, 15.5, 15.5, 1.5)];
+export const BELTS: Belt[] = ([[-54.7, 31, -54.7, -9, 1.35], [-32, 54.7, 9, 54.7, 1.35], [-39, 28.5, -39, 17.5, 1.45], [-28.5, 36, -15.5, 36, 1.45]] as [number, number, number, number, number][]).flatMap(([a, b, c, d, w]) => [belt(a, b, c, d, w), belt(b, a, d, c, w)]);
 /** Where a point is on a belt: 0..1 along it, or -1 when it is not on it */
 export const onBelt = (b: Belt, x: number, z: number, m = 0) => { const a = (x - b.x) * b.dx + (z - b.z) * b.dz, s = Math.abs((z - b.z) * b.dx - (x - b.x) * b.dz); return a < -m || a > b.len + m || s > b.w + m ? -1 : Math.max(0, Math.min(1, a / b.len)); };
 /** Trampolines (holes in the floor on the office side): they throw a hero from (x, z) to (x2, z2) */

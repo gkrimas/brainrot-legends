@@ -16,7 +16,7 @@ npm run dev
 - **50 heróis** modelados no Blender. Cada um tem quatro habilidades próprias (Q, W, E, R), passiva própria e passiva de clã. Você escolhe o que upar a cada nível: Tung Tung cresce a cada nível, por exemplo.
 - **Dois mundos**: o lado azul é um circuito inflável de game show; o vermelho é um labirinto de escritórios amarelos em que as paredes mudam a cada 18 s; o rio entre eles é uma piscina de bolinhas.
 - **Moitas de emboscada**: 46 moitas em becos do labirinto, na beira das rotas e em volta dos chefes. Um segundo escondido prepara a emboscada: o primeiro golpe em um herói dá 16% a mais de dano e lentidão.
-- **Esteiras e trampolins**: esteiras carregam os heróis no sentido das setas (da base para as rotas, dentro da jungle e do meio do rio para os chefes); trampolins no lado azul e buracos sem fundo no vermelho jogam por cima das paredes e do meio.
+- **Esteiras e trampolins**: esteiras carregam os heróis no sentido das setas (da base para as rotas laterais e dentro da jungle); trampolins no lado azul e buracos sem fundo no vermelho jogam por cima das paredes e do meio.
 - **No escuro**: de noite e nos apagões (a partir de 3:20, a cada 2min30), uma criatura caça quem está sozinho na jungle. Ela só anda pelas costas: encarar até ela sumir rende ouro e Aura.
 - **Data centers**: a base de cada lado é um data center de IA com nomes de paródia, ocidentais no azul e chinesas no vermelho.
 - **Tropas** próprias de cada lado: crianças de olhos arregalados no celular contra bonecos de bloco sem skin, com magos e catapultas.
