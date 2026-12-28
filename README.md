@@ -2,6 +2,8 @@
 
 MOBA 3D 5v5 de três rotas com 50 heróis brainrot, em Three.js, para celular e PC. Você joga com mais quatro bots contra cinco bots.
 
+**Jogar agora, contra bots:** https://gkrimas.github.io/brainrot-legends/ (cada push na `main` atualiza o site sozinho)
+
 ## Rodar
 
 ```bash
