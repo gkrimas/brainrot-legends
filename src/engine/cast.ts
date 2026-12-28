@@ -21,12 +21,14 @@ const solid = (u: Unit) => u.kind === 'tower' || u.kind === 'core';
 /** Sum of one buff over everything active on a unit */
 export function sum(u: Unit, k: 'ms' | 'as' | 'def' | 'atk' | 'range' | 'steal' | 'regen' | 'reflect'): number { let s = 0; for (const o of u.mods) s += o.m[k] ?? 0; return s; }
 export const has = (u: Unit, k: 'inv' | 'undying' | 'free') => u.mods.some(o => o.m[k]);
+/** How much a hero's level adds to healing and shields; what the skill's rank adds is in data/grow.ts */
+export const might = (h: Hero) => .7 + h.lvl * .06;
 export class Caster {
   constructor(public w: World) { }
   private at(c: Ctx, a: At = 'me'): [number, number] { if (a === 'aim') return [c.ax, c.az]; if (a === 'foe' && c.foe) return [c.foe.x, c.foe.z]; if (a === 'pad') return [c.h.pad.x, c.h.pad.z]; return [c.bx ?? c.h.x, c.bz ?? c.h.z]; }
   run(ops: Op[], c: Ctx) { for (const o of ops) this.one(o, c); }
   private one(o: Op, c: Ctx) {
-    const { w } = this, h = c.h, lv = .55 + h.lvl * .06 + (h.ranks[c.i] ?? 1) * .06;
+    const { w } = this, h = c.h, lv = might(h);
     switch (o.k) {
       case 'wait': w.later.push({ at: w.t + o.s, f: () => { if (h.alive) this.run(o.ops, { ...c, foe: c.foe?.alive ? c.foe : null }); } }); break;
       case 'shot': { const n = o.n ?? 1; for (let j = 0; j < n; j++) { const f = () => { if (!h.alive) return; const a = c.dir + (j - (n - 1) / 2) * (o.fan ?? .13), [x, z] = this.at(c); this.fly(o, c, x, z, o.gap ? a + (h.dir - c.dir) * (h.bot ? 0 : 1) * 0 : a, o.looks ? o.looks[j % o.looks.length] : o.look); }; if (o.gap && j) w.later.push({ at: w.t + o.gap * j, f }); else f(); } break; }
@@ -110,7 +112,7 @@ export class Caster {
     for (let i = w.zones.length - 1; i >= 0; i--) if (this.zone(w.zones[i])) w.zones.splice(i, 1);
     for (let i = w.walls.length - 1; i >= 0; i--) { const q = w.walls[i]; q.t -= TICK; q.x += q.vx * TICK; q.z += q.vz * TICK; q.x2 += q.vx * TICK; q.z2 += q.vz * TICK; if (q.t <= 0) w.walls.splice(i, 1); }
     for (let i = w.traps.length - 1; i >= 0; i--) {
-      const q = w.traps[i], h = q.c.h; q.t -= TICK; q.arm -= TICK; let go = false; if (q.op.ally) { if (q.arm <= 0) { const a = w.heroes.find(o => o.alive && o.team === q.team && D(o, q) < q.r + o.r && (o.hp < o.max * .98 || o !== h)); if (a) { this.buff(a, { ...q.op.ally }, q.c, .55 + h.lvl * .06 + h.ranks[q.c.i] * .06); w.traps.splice(i, 1); continue; } } } else if (q.r > 0 && q.arm <= 0) go = w.enemies(h, q.r, q.x, q.z).some(o => !solid(o) && o.inv <= 0);
+      const q = w.traps[i], h = q.c.h; q.t -= TICK; q.arm -= TICK; let go = false; if (q.op.ally) { if (q.arm <= 0) { const a = w.heroes.find(o => o.alive && o.team === q.team && D(o, q) < q.r + o.r && (o.hp < o.max * .98 || o !== h)); if (a) { this.buff(a, { ...q.op.ally }, q.c, might(h)); w.traps.splice(i, 1); continue; } } } else if (q.r > 0 && q.arm <= 0) go = w.enemies(h, q.r, q.x, q.z).some(o => !solid(o) && o.inv <= 0);
       if (go || (q.t <= 0 && !q.r)) { w.traps.splice(i, 1); if (q.op.boom) this.run(q.op.boom, { ...q.c, bx: q.x, bz: q.z }); } else if (q.t <= 0) w.traps.splice(i, 1);
     }
     for (let i = w.ties.length - 1; i >= 0; i--) { const q = w.ties[i], h = q.c.h; if (!q.to.alive || !h.alive || D(h, q.to) > q.op.far + 1 || q.to.inv > 0) { w.ties.splice(i, 1); w.ev.push({ t: 'snap', id: q.to.id }); continue; } if (q.op.m && (q.acc -= TICK) <= 0) { q.acc = .5; this.strike(h, q.to, q.c.dmg * q.op.m, q.op.e, h.x, h.z, q.c); } if ((q.t -= TICK) <= 0) { w.ties.splice(i, 1); if (q.op.end && q.to.alive) this.run(q.op.end, { ...q.c, foe: q.to }); } }
@@ -140,7 +142,7 @@ export class Caster {
       w.ev.push({ t: 'boom', x: z.x, z: z.z, r: z.r, id: h.id, ult: z.c.ult, look: z.look, shape: z.shape, dir: z.dir, ang: z.ang, len: z.len, anim: o.anim ?? '', size: o.size ?? 1 }); return true;
     }
     if (o.go) { z.x += sin(z.dir) * o.go * TICK; z.z += cos(z.dir) * o.go * TICK; } z.on = z.life < o.dur; if (o.pull && z.on) for (const e of w.enemies(h, z.shape === 'line' ? z.len + 1 : z.r, z.x, z.z)) { if (solid(e) || e.kind === 'boss' || e.kind === 'camp' || e.inv > 0 || !this.inside(z, e)) continue; const sx = z.shape === 'circ' ? z.x : h.x, sz = z.shape === 'circ' ? z.z : h.z, dx = sx - e.x, dz = sz - e.z, d = hyp(dx, dz); if (d < 1.1 && (o.pull > 0 || d < .05)) continue; e.x += dx / d * o.pull * TICK; e.z += dz / d * o.pull * TICK; collide(e, .5); }
-    if (z.t <= 0 && z.life > -.01) { z.t = z.t0 = o.every ?? .5; z.n++; const m = (o.m ?? 0) * (1 + (o.ramp ?? 0) * (z.n - 1)); for (const e of w.enemies(h, z.shape === 'line' ? z.len + 1 : z.r, z.x, z.z)) if (this.inside(z, e)) this.strike(h, e, z.c.dmg * m, o.e, z.shape === 'circ' ? z.x : h.x, z.shape === 'circ' ? z.z : h.z, z.c); if (o.ally || o.heal) for (const a of w.heroes) if (a.team === h.team && a.alive && this.inside(z, a)) { if (o.heal) w.heal(a, o.heal * (.55 + h.lvl * .06) + h.pow * .06, true); if (o.ally) { this.buff(a, o.ally, z.c, 1); if (o.ally.stealth) a.stealth = o.ally.stealth; } } }
+    if (z.t <= 0 && z.life > -.01) { z.t = z.t0 = o.every ?? .5; z.n++; const m = (o.m ?? 0) * (1 + (o.ramp ?? 0) * (z.n - 1)); for (const e of w.enemies(h, z.shape === 'line' ? z.len + 1 : z.r, z.x, z.z)) if (this.inside(z, e)) this.strike(h, e, z.c.dmg * m, o.e, z.shape === 'circ' ? z.x : h.x, z.shape === 'circ' ? z.z : h.z, z.c); if (o.ally || o.heal) for (const a of w.heroes) if (a.team === h.team && a.alive && this.inside(z, a)) { if (o.heal) w.heal(a, o.heal * might(h) + h.pow * .06, true); if (o.ally) { this.buff(a, o.ally, z.c, 1); if (o.ally.stealth) a.stealth = o.ally.stealth; } } }
     if (z.life <= 0) { if (o.end) this.run(o.end, { ...z.c, bx: z.x, bz: z.z, dir: z.dir }); return true; } return false;
   }
   /** Skill walls stop enemies of whoever raised them */

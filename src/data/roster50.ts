@@ -1,6 +1,7 @@
 // The 50 heroes. Ranking, clan, power/speed/defense and skill names come from
 // brainrotcharacters.net (snapshot of 21 Dec 2026). Skill behaviour, roles and numbers are ours.
 import { KITS } from './kits';
+import { teach } from './grow';
 import type { Skill } from './ops';
 export type Clan = 'Oceanini' | 'Bombardini' | 'Drinkellini' | 'Animalini' | 'Musichini' | 'Foodini' | 'Robotini' | 'Banditini' | 'Cosmicini';
 export type Role = 'EXP' | 'Mid' | 'Gold' | 'Selva' | 'Roamer';
@@ -82,3 +83,4 @@ export const ROSTER: HeroDef[] = [
   H(0, 'frigo', 'Frigo Camelo', 'Robotini', 'Roamer', '4/6/7', '#dfe8ec #d0a060')
 ];
 export const HERO = Object.fromEntries(ROSTER.map(h => [h.id, h])) as Record<string, HeroDef>;
+for (const h of ROSTER) teach(h.id, h.kit);

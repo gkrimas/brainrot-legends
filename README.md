@@ -15,7 +15,7 @@ npm run dev
 
 ## O jogo
 
-- **50 heróis** modelados no Blender. Cada um tem quatro habilidades próprias (Q, W, E, R), passiva própria e passiva de clã. Você escolhe o que upar a cada nível: Tung Tung cresce a cada nível, por exemplo.
+- **50 heróis** modelados no Blender. Cada um tem quatro habilidades próprias (Q, W, E, R), passiva própria e passiva de clã. Subir uma habilidade melhora o que ela faz (atordoar por mais tempo, escudo maior, mais alcance, mais armadilhas), e só as de dano ganham dano cheio; a dica mostra os números de cada nível. Você escolhe o que upar a cada nível: Tung Tung cresce a cada nível, por exemplo.
 - **Dois mundos**: o lado azul é um circuito inflável de game show; o vermelho é um labirinto de escritórios amarelos em que as paredes mudam a cada 18 s; o rio entre eles é uma piscina de bolinhas.
 - **Moitas de emboscada**: 46 moitas em becos do labirinto, na beira das rotas e em volta dos chefes. Um segundo escondido prepara a emboscada: o primeiro golpe em um herói dá 16% a mais de dano e lentidão.
 - **Esteiras e trampolins**: esteiras carregam os heróis no sentido das setas (da base para as rotas laterais e dentro da jungle); trampolins no lado azul e buracos sem fundo no vermelho jogam por cima das paredes e do meio.
@@ -60,7 +60,7 @@ Site e servidor precisam sair da mesma versão do código: regras diferentes sã
 
 ## Equilíbrio
 
-Medido em 400 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 49% de vitórias, heróis entre 37% e 62% (cerca de 80 partidas cada: o desvio medido foi 5,9 pontos, e só a sorte já daria 5,6), duração mediana de 9min36. Entre bots, a equipe do jogador vence 93% no Noob e 64% no Sigma (160 partidas por nível); no Aura infinita, 46% em 80 partidas, medidas antes do último ajuste.
+Medido em 400 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 47,5% de vitórias, heróis entre 36% e 60% (cerca de 80 partidas cada: o desvio medido foi 5,3 pontos, e só a sorte já daria 5,6), duração mediana de 9min24. Entre bots, a equipe do jogador vence 86% no Noob, 54% no Sigma e 40% no Aura infinita (80 partidas por nível).
 
 ## Código
 
@@ -75,6 +75,8 @@ Medido em 400 partidas de bot contra bot, com sementes que não foram usadas no 
 - `npm run builds`: calcula a build recomendada de cada herói
 - `npm run toys`: confere esteiras, saltos, moitas, apagão e criatura
 - `npm run beasts`: confere que a resposta certa evita todo o dano de cada golpe de monstro
+- `npm run stuck`: quanto tempo bots, tropas e monstros passam empurrando obstáculos
+- `npm run grow -- all`: o que cada uma das 200 habilidades ganha por nível
 - `npm run dano`: dano de cada herói por função e nível
 - `npm run balance`: joga partidas de bot contra bot e mostra as taxas de vitória; com `-- --tune` ajusta `src/data/balance.ts`
 

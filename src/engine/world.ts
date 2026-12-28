@@ -2,12 +2,13 @@
 // It runs at a fixed tick, so the same code drives the real game and the headless balance matches.
 import { sin, cos, atan2 } from './dmath';
 import { HERO, type HeroDef, type Role } from '../data/roster50';
+import { grown, type Grown } from '../data/grow';
 import type { Op, Skill } from '../data/ops';
 import { BUILDS, ITEMS, type Rule } from '../data/items';
 import { TUNE } from '../data/balance';
 import { ghosts, route, strikeOut, toys, type Ghost } from './toys';
 import { BUSHES, CAMPS, CORE, PATHS, PIT, SPAWN, TOWERS, inRiver, phaseAt, rng, type CampKind, type P, hyp } from '../map/layout';
-import { Caster, has, sum, type Ctx, type Dash, type On, type Shot, type Tie, type Trap, type Wall, type Zone } from './cast';
+import { Caster, has, might, sum, type Ctx, type Dash, type On, type Shot, type Tie, type Trap, type Wall, type Zone } from './cast';
 import { clear, collide, findPath, ground, mazeTick, setMaze } from './nav';
 import { PASSIVES, type Passive } from '../data/passives';
 import * as TL from './talent';
@@ -51,6 +52,8 @@ export class Hero extends Unit {
   /** pause between jumps, belt underfoot (-1 none), trampoline a bot is heading for; time hidden in grass, first strike ready, pause between those */ hopCd = 0; belt = -1; via = -1; ambT = 0; amb = 0; ambCd = 0;
   mx = 0; mz = 0; hold = false; wish: Unit | null = null; chase = false; bot = true; name: string; /** who is playing it online */ nick = ''; tune: number; first: 'near' | 'low' = 'near'; lastHero: Hero | null = null;
   constructor(public def0: HeroDef, team: number, public slot: number, public spells: [Spell, Spell], public role: Role = def0.role) { super('hero', team, 0, 0); this.name = def0.name; this.pa = { ...PASSIVES[def0.id] }; this.tune = TUNE[def0.id] ?? 1; this.r = .8; }
+  /** A skill as it is at the rank this hero has */
+  kit(i: number): Grown { return grown(this.def0.kit[i], this.ranks[i]); }
   /** passive: rules, stacks, timer, stored value, attack counter, target, hits on it, charged hits */
   pa: Passive; pn = 0; pt = 0; pv = 0; pc = 0; pid = 0; pk = 0; ph = 0; lx0 = 0; lz0 = 0; size = 1;
   get clan() { return this.def0.clan; }
@@ -185,8 +188,10 @@ export class World {
     for (const u of this.units) { if (u.kind === 'tower' || u.kind === 'core' || !u.alive) continue; for (const tm of [0, 1]) { if (u.team === tm) { u.seen[tm] = true; continue; } let s = false; for (const v of this.units) { if (v.team !== tm || !v.alive) continue; const d = dist(u, v), vr = v.kind === 'hero' ? br : v.kind === 'minion' ? br * .6 : v.kind === 'pet' ? v.sub === 'ward' ? 9 : 6 : 13; if (d > vr) continue; if (u.stealth > 0 && u.reveal <= 0 && !(v.kind === 'tower' && d < 6)) continue; if (u.bush >= 0 && u.reveal <= 0 && v.bush !== u.bush && d > 2.2) continue; s = true; break; } u.seen[tm] = s; } }
   }
   /** Damage of a skill right now: rank, level, items */
-  scale(h: Hero, sk: Skill, rank = 1) { const r = Math.max(1, rank) - 1; if (!sk.dmg) return 0; return sk.ult ? sk.dmg * (.62 + .24 * r + h.lvl * .01) + (h.pow * 1.15 + Math.max(0, h.atk - 50) * .4) * sk.dmg / 650 : sk.dmg * (.6 + .2 * r + h.lvl * .014) + (h.pow * .6 + Math.max(0, h.atk - 50) * .22) * sk.dmg / 260; }
-  cool(h: Hero, i: number) { const r = Math.max(1, h.ranks[i]) - 1; return h.def0.kit[i].cd * (1 - h.cdr) * (1 - r * (i === 3 ? .13 : .06)); }
+  scale(h: Hero, sk: Skill, rank = 1) { const r = Math.max(1, rank) - 1, c = grown(sk, rank).curve; if (!sk.dmg) return 0; return sk.ult ? sk.dmg * ((c === 'd' ? .62 + .24 * r : c === 'h' ? .74 + .12 * r : .86) + h.lvl * .01) + (h.pow * 1.15 + Math.max(0, h.atk - 50) * .4) * sk.dmg / 650 : sk.dmg * ((c === 'd' ? .6 + .2 * r : c === 'h' ? .7 + .11 * r : .82) + h.lvl * .014) + (h.pow * .6 + Math.max(0, h.atk - 50) * .22) * sk.dmg / 260; }
+  /** Healing or shield a skill gives in this hero's hands, for the tips; the same sums as in cast.ts */
+  amount(h: Hero, shield: boolean, v: number, sk: Skill) { const area = !shield && sk.ops.some(o => o.k === 'zone' && !!o.heal); return shield ? v * might(h) + h.pow * .3 + (h.max - 1100) * .06 : area ? v * might(h) + h.pow * .06 : v * might(h) + h.pow * .35; }
+  cool(h: Hero, i: number) { const r = Math.max(1, h.ranks[i]) - 1; const k = h.kit(i); return k.cd * (1 - h.cdr) * (1 - r * k.cut); }
   skillOpen(h: Hero, i: number) { return h.ranks[i] > 0; }
   canUp(h: Hero, i: number) { return h.pts > 0 && h.ranks[i] < MAXR[i] && h.lvl >= rankAt(i, h.ranks[i]); }
   up(h: Hero, i: number) { if (!this.canUp(h, i)) return false; h.ranks[i]++; h.pts--; return true; }
@@ -195,7 +200,7 @@ export class World {
   /** Enemy a locked skill would take: the one nearest the aim that is in reach */
   lock(h: Hero, far: number, x: number, z: number): Unit | null { let b: Unit | null = null, v = 1e9; for (const u of this.units) { if (!this.hostile(h, u) || u.kind === 'tower' || u.kind === 'core' || !this.canSee(h.team, u) || dist(h, u) - u.r > far + .6) continue; const d = hyp(u.x - x, u.z - z) - (u.kind === 'hero' ? 4 : 0); if (d < v) { v = d; b = u; } } return b; }
   cast(h: Hero, i: number, tx: number, tz: number): boolean {
-    if (!this.ready(h, i) || this.over >= 0) return false; const sk = h.def0.kit[i], re = h.re[i]; let dx = tx - h.x, dz = tz - h.z, d = hyp(dx, dz); let foe: Unit | null = null; if (sk.aim === 'foe') { foe = this.lock(h, sk.far, tx, tz); if (!foe) return false; dx = foe.x - h.x; dz = foe.z - h.z; d = hyp(dx, dz); } if (d < .01) { dx = sin(h.dir); dz = cos(h.dir); d = 1; }
+    if (!this.ready(h, i) || this.over >= 0) return false; const sk = h.kit(i), re = h.re[i]; let dx = tx - h.x, dz = tz - h.z, d = hyp(dx, dz); let foe: Unit | null = null; if (sk.aim === 'foe') { foe = this.lock(h, sk.far, tx, tz); if (!foe) return false; dx = foe.x - h.x; dz = foe.z - h.z; d = hyp(dx, dz); } if (d < .01) { dx = sin(h.dir); dz = cos(h.dir); d = 1; }
     const ux = dx / d, uz = dz / d, reach = sk.far ? Math.min(d, sk.far) : 0, dir = atan2(ux, uz), c: Ctx = { h, i, sk, dmg: this.scale(h, sk, h.ranks[i]), ult: sk.ult, dir, ox: h.x, oz: h.z, ax: h.x + ux * reach, az: h.z + uz * reach, foe };
     if (re) { re.n--; if (re.n <= 0) h.re[i] = null; else re.t = sk.re!.win; } else { h.cds[i] = this.cool(h, i); if (sk.re) h.re[i] = { t: sk.re.win, n: sk.re.n, c }; if (i === 3 && h.rules.has('ult')) h.cds[3] *= .8; }
     h.recall = 0; h.wind = 0; if (h.rules.has('blade')) h.bladeT = 6; const quiet = sk.aim === 'self'; if (!quiet) h.dir = dir; if (!sk.ops.some(o => o.k === 'self' && o.stealth)) { h.stealth = 0; if (sk.dmg) h.reveal = 1.4; } const act = sk.ops[0].k; h.castT = act === 'dash' || act === 'self' || sk.pose === 'dash' || sk.pose === 'jump' ? 0 : sk.ult ? .28 : .16;
