@@ -5,10 +5,12 @@ PROPS.forEach((p, i) => { for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2;
 for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (Math.max(Math.abs(x + .5 - M), Math.abs(z + .5 - M)) > BOUND) for (const g of grids) g[z * N + x] = 1;
 const near: number[][] = Array.from({ length: N * N }, () => []);
 WALLS.forEach((w, i) => { for (let z = Math.floor(Math.min(w.z, w.z2) + M) - 2; z <= Math.max(w.z, w.z2) + M + 2; z++) for (let x = Math.floor(Math.min(w.x, w.x2) + M) - 2; x <= Math.max(w.x, w.x2) + M + 2; x++) { if (x < 0 || z < 0 || x >= N || z >= N) continue; near[z * N + x].push(i); if (seg(x + .5 - M, z + .5 - M, [w.x, w.z], [w.x2, w.z2]) < THICK + .75) grids.forEach((g, f) => { if (w.mask >> f & 1) g[z * N + x] = 1; }); } });
-let phase = 0, blocked = grids[0];
+let phase = 0, blocked: Uint8Array = grids[0];
+/** Where nobody can walk in this layout of the maze, with the buildings still standing */
+export function ground(p: number, solids: { x: number; z: number; r: number }[]): Uint8Array { const o = grids[p].slice(); for (const b of solids) { const m = b.r + .85, k = Math.ceil(m); for (let z = -k; z <= k; z++) for (let x = -k; x <= k; x++) { const cx = Math.floor(b.x + M) + x, cz = Math.floor(b.z + M) + z; if (cx >= 0 && cz >= 0 && cx < N && cz < N && hyp(cx + .5 - M - b.x, cz + .5 - M - b.z) < m) o[cz * N + cx] = 1; } } return o; }
 /** Follows the match clock. True when the maze has just changed */
-export function mazeTick(t: number): boolean { const p = phaseAt(t); if (p === phase) return false; phase = p; blocked = grids[p]; return t > .1; }
-export function setMaze(p: number) { phase = p; blocked = grids[p]; }
+export function mazeTick(t: number): boolean { const p = phaseAt(t); if (p === phase) return false; phase = p; return t > .1; }
+export function setMaze(p: number, g: Uint8Array) { phase = p; blocked = g; }
 const cell = (x: number, z: number) => Math.max(0, Math.min(N - 1, Math.floor(z + M))) * N + Math.max(0, Math.min(N - 1, Math.floor(x + M)));
 /** Pushes a body out of trees, rocks and the map border. */
 export function collide(u: { x: number; z: number }, r = .5) {

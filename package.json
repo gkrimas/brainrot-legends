@@ -18,7 +18,8 @@
     "online": "esbuild tools/online.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/online.mjs --log-level=error && node node_modules/.cache/online.mjs",
     "same": "esbuild tools/same.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/same.mjs --log-level=error && node node_modules/.cache/same.mjs",
     "server": "node tools/server.mjs dev",
-    "server:deploy": "node tools/server.mjs deploy"
+    "server:deploy": "node tools/server.mjs deploy",
+    "stuck": "esbuild tools/stuck.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/stuck.mjs --log-level=error && node node_modules/.cache/stuck.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.1",
