@@ -2,7 +2,7 @@
 import type { Role } from '../data/roster50';
 import type { Skill } from '../data/ops';
 import { ITEMS, START } from '../data/items';
-import { Hero, type Unit, type World } from '../engine/world';
+import { Hero, WORTH, type Unit, type World } from '../engine/world';
 import { face } from '../engine/toys';
 import { answer } from '../engine/beasts';
 import { BUSHES, CORE, PATHS, PIT, SPAWN, seg, type P, hyp } from '../map/layout';
@@ -67,7 +67,7 @@ export class Bot {
     if (kill && hp > .5 && d > h.range + 2 && d < h.range + 6 && t.hp < h.atk * 1.5 && !tw) this.spell('flicker', t.x, t.z);
     if (!go) return false; h.wish = t; h.chase = !h.def0.ranged || d > h.range; if (h.def0.ranged && h.cd > .25) { const close = foes.find(f => !f.def0.ranged && D(f, h) < 4.2); if (close && hp < .8) { const p = this.away(close, 3.2); h.chase = false; w.moveTo(h, p[0], p[1]); } else if (d < h.range * .7) { const p = this.away(t, 2); h.chase = false; w.moveTo(h, p[0], p[1]); } else w.halt(h); } else if (d <= h.range + .8) w.halt(h); return true;
   }
-  private hit(t: Unit, chase: boolean) { const { w, h } = this; h.wish = t; h.chase = chase; if (t.kind !== 'tower' && t.kind !== 'core') for (const i of [0, 1, 2]) { const k = h.kit(i); if (!w.ready(h, i) || !k.dmg || k.flee || (k.aim === 'foe' && t.kind === 'boss')) continue; if (k.gap && t.kind === 'minion') continue; if (t.kind === 'minion' && w.enemies(h, Math.min(3, k.r || 1) + 1.5, t.x, t.z).filter(u => u.kind === 'minion').length < 3) continue; if (this.use(i, k, t)) break; } if ((t.kind === 'boss' || (t.kind === 'camp' && (w.t < 136 || h.hp < h.max * .5))) && D(t, h) < 6 && (t.kind !== 'boss' || t.hp < 480 + h.lvl * 75)) this.spell('retribution', t.x, t.z); }
+  private hit(t: Unit, chase: boolean) { const { w, h } = this; h.wish = t; h.chase = chase; if (t.kind !== 'tower' && t.kind !== 'core') for (const i of [0, 1, 2]) { const k = h.kit(i); if (!w.ready(h, i) || !k.dmg || k.flee || (k.aim === 'foe' && t.kind === 'boss')) continue; if (k.gap && t.kind === 'minion') continue; if (t.kind === 'minion' && w.enemies(h, Math.min(3, k.r || 1) + 1.5, t.x, t.z).filter(u => u.kind === 'minion').length < 3) continue; if (this.use(i, k, t)) break; } if ((t.kind === 'boss' || (t.kind === 'camp' && (w.t < 136 || h.hp < h.max * .5))) && D(t, h) < 6 && (t.kind !== 'boss' || t.hp < WORTH.retribution[0](h.lvl))) this.spell('retribution', t.x, t.z); }
   private boss(b: Unit) { const { w, h } = this; if (D(b, h) > 9) { h.wish = null; w.moveTo(h, b.x, b.z); return; } const n = this.mates(12).length; if (n < 1 && b.hp > b.max * .35) { h.wish = null; const p = b.sub === 'lord' ? PIT.lord : PIT.turtle; w.moveTo(h, p[0] + (h.team ? 5 : -5), p[1] + (h.team ? -5 : 5)); return; } this.hit(b, true); }
   private jungle() {
     const { w, h } = this; if (this.gank && (w.t > this.gankT || !this.gank.alive || !this.gank.seen[h.team] || this.tower(this.gank.x, this.gank.z))) this.gank = null; if (!this.gank && h.lvl >= 4 && h.hp > h.max * .6) { const g = w.heroes.filter(o => o.team !== h.team && o.alive && o.seen[h.team] && !this.tower(o.x, o.z) && D(o, h) < 30 && (o.hp / o.max < .62 || w.heroes.some(a => a.team === h.team && a !== h && a.alive && D(a, o) < 8))).sort((a, b) => a.hp - b.hp)[0]; if (g && w.R() < .12) { this.gank = g; this.gankT = w.t + 9; } }

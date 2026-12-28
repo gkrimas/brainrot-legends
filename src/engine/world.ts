@@ -3,6 +3,7 @@
 import { sin, cos, atan2 } from './dmath';
 import { HERO, type HeroDef, type Role } from '../data/roster50';
 import { grown, type Grown } from '../data/grow';
+import { rate } from '../data/scaling';
 import type { Op, Skill } from '../data/ops';
 import { BUILDS, ITEMS, type Rule } from '../data/items';
 import { TUNE } from '../data/balance';
@@ -17,15 +18,19 @@ export type { Ctx, On, Shot, Zone, Wall, Trap, Tie } from './cast';
 export const TICK = 1 / 30;
 export type Kind = 'hero' | 'minion' | 'tower' | 'core' | 'camp' | 'boss' | 'pet';
 export type Spell = 'flicker' | 'retribution' | 'execute' | 'heal' | 'ghost' | 'barrier' | 'cleanse' | 'exhaust';
+/** What the battle spells are worth at a hero's level; the numbers go in the texts below as {0}, {1} */
+export const WORTH: Record<Spell, ((l: number) => number)[]> = { flicker: [], cleanse: [], retribution: [l => 480 + l * 75, l => 80 + l * 10], execute: [l => 100 + l * 32], heal: [l => 90 + l * 22], ghost: [l => 32 + l], barrier: [l => 130 + l * 26], exhaust: [l => 35 + l, l => 30 + l] };
+/** The text of a spell with its numbers: at one level, or from the first to the last */
+export const spellText = (s: Spell, lvl = 0) => SPELLS[s].text.replace(/\{(\d)\}/g, (_, i) => { const f = WORTH[s][+i]; return lvl ? String(f(lvl)) : `${f(1)} a ${f(15)}`; }) + (lvl || !WORTH[s].length ? '' : ' Cresce com o seu nível.');
 export const SPELLS: Record<Spell, { name: string; cd: number; text: string }> = {
   flicker: { name: 'Flash', cd: 110, text: 'Teleporta 5,5 metros na direção mirada.' },
-  retribution: { name: 'Golpear', cd: 35, text: 'Dano alto em monstro ou tropa perto e cura você.' },
-  execute: { name: 'Cooked', cd: 75, text: 'Queima o herói mais ferido por perto por 4 s e corta a cura dele.' },
-  heal: { name: 'Curar', cd: 95, text: 'Cura você e o aliado mais ferido, e acelera os dois.' },
-  ghost: { name: 'Correria', cd: 85, text: '+40% de velocidade por 6 s, atravessando tropas.' },
-  barrier: { name: 'Barreira', cd: 80, text: 'Escudo forte por 2,5 s.' },
+  retribution: { name: 'Golpear', cd: 35, text: 'Tira {0} de vida de um monstro ou tropa perto e cura {1} em você.' },
+  execute: { name: 'Cooked', cd: 75, text: 'Queima {0} de vida do herói mais ferido por perto em 4 s, sem ligar para a defesa, e corta a cura dele.' },
+  heal: { name: 'Curar', cd: 95, text: 'Cura {0} em você e no aliado mais ferido, e acelera os dois.' },
+  ghost: { name: 'Correria', cd: 85, text: '+{0}% de velocidade por 6 s.' },
+  barrier: { name: 'Barreira', cd: 80, text: 'Escudo de {0} por 2,5 s.' },
   cleanse: { name: 'Purificar', cd: 90, text: 'Tira todo controle e deixa você resistente por 3 s.' },
-  exhaust: { name: 'Sono de Aula', cd: 85, text: 'O inimigo mais perto fica 40% mais lento e bate 35% mais fraco por 3 s.' }
+  exhaust: { name: 'Sono de Aula', cd: 85, text: 'O inimigo mais perto fica {0}% mais lento e bate {1}% mais fraco por 3 s.' }
 };
 /** The usual pair for each role */
 export const PAIR: Record<Role, [Spell, Spell]> = { EXP: ['flicker', 'execute'], Mid: ['flicker', 'execute'], Gold: ['flicker', 'heal'], Selva: ['flicker', 'retribution'], Roamer: ['flicker', 'exhaust'] };
@@ -40,7 +45,7 @@ export type Ev =
 /** Numbers of the units: each match counts its own, so that every copy of it gives the same unit the same number */
 let uid = 1;
 export class Unit {
-  beat = 0; id = uid++; dir = 0; px: number; pz: number; hp = 1; max = 1; atk = 50; mods: On[] = []; inv = 0; root = 0; mute = 0; fear = 0; charm = 0; sleep = 0; sleepAt = 0; hex = 0; air = 0; ccBy: Unit | null = null; weak = 0; weakT = 0; shred = 0; shredT = 0; cutT = 0; numbT = 0; dots: { v: number; t: number; src: Hero; item?: boolean; n?: number; tag?: string }[] = []; marks = new Map<string, { n: number; t: number }>(); hexed = 0; hexBy = -1; slam = 0; slamD = 0; slamBy: Hero | null = null; owner: Hero | null = null; ctx: Ctx | null = null; pet: Extract<Op, { k: 'pet' }> | null = null; life = 0; life0 = 1; look = ''; def = 0; range = 2; as = 1; ms = 0; r = .6; alive = true;
+  beat = 0; id = uid++; dir = 0; px: number; pz: number; hp = 1; max = 1; atk = 50; mods: On[] = []; inv = 0; root = 0; mute = 0; fear = 0; charm = 0; sleep = 0; sleepAt = 0; hex = 0; air = 0; ccBy: Unit | null = null; weak = 0; weakT = 0; shred = 0; shredT = 0; cutT = 0; numbT = 0; dots: { v: number; t: number; src: Hero; item?: boolean; n?: number; tag?: string; /** takes exactly this much, whatever the defence */ pure?: boolean }[] = []; marks = new Map<string, { n: number; t: number }>(); hexed = 0; hexBy = -1; slam = 0; slamD = 0; slamBy: Hero | null = null; owner: Hero | null = null; ctx: Ctx | null = null; pet: Extract<Op, { k: 'pet' }> | null = null; life = 0; life0 = 1; look = ''; def = 0; range = 2; as = 1; ms = 0; r = .6; alive = true;
   cd = 0; wind = 0; tgt: Unit | null = null; stun = 0; slowT = 0; slowV = 0; shield = 0; shT = 0; stealth = 0; castT = 0;
   dash: Dash | null = null; /** jungle monsters: current move, time to the next, which one, and how long it stays open to extra damage */ act: Act | null = null; actCd = 2.2; actN = 0; openT = 0;
   seen: [boolean, boolean] = [true, true]; bush = -1; reveal = 0; combat = 0; aggro = 0; lane = -1; tier = 0; wp = 0; sub = ''; locked = false; home: P = [0, 0]; hitBy = new Map<number, number>(); heat = 0; heatId = 0; pushT = 0; pvx = 0; pvz = 0; moving = false; path: number[] = []; pi = 0; gx = 1e9; gz = 1e9; repath = 0;
@@ -48,7 +53,7 @@ export class Unit {
   constructor(public kind: Kind, public team: number, public x: number, public z: number) { this.px = x; this.pz = z; }
 }
 export class Hero extends Unit {
-  lvl = 1; xp = 0; gold = 500; earned = 500; aura = 100; kills = 0; deaths = 0; assists = 0; streak = 0; multi = 0; multiT = 0; items: string[] = []; cds = [0, 0, 0, 0]; ranks = [0, 0, 0, 0]; pts = 1; re: ({ t: number; n: number; c: Ctx } | null)[] = [null, null, null, null]; spellCds = [0, 0]; useCd: Record<string, number> = {}; rules = new Set<Rule>(); icd: Record<string, number> = {}; regenT = 0; regenV = 0; elixir = 0; wardCd = 0; wards = 2; pad = { x: 0, z: 0, t: 0, look: '' }; hist: { x: number; z: number; hp: number }[] = []; ten = 0; bladeT = 0; zapN = 0; trio = 0; trioId = 0; pactN = 0; aimT = 0; /** the six items it is after, in order */ build: string[] = []; atkMove = false; stop = false; auto = false; recall = 0; respawn = 0; hyper = 0; double = 0; combo = 0; pow = 0; crit = 0; cdr = 0; ls = 0; pen = 0; hpr = 0; dmgDone = 0; skillDmg = 0; dmgTaken = 0; turretDmg = 0; healed = 0;
+  lvl = 1; xp = 0; gold = 500; earned = 500; aura = 100; kills = 0; deaths = 0; assists = 0; streak = 0; multi = 0; multiT = 0; items: string[] = []; cds = [0, 0, 0, 0]; ranks = [0, 0, 0, 0]; pts = 1; re: ({ t: number; n: number; c: Ctx } | null)[] = [null, null, null, null]; spellCds = [0, 0]; useCd: Record<string, number> = {}; rules = new Set<Rule>(); icd: Record<string, number> = {}; regenT = 0; regenV = 0; elixir = 0; wardCd = 0; wards = 2; pad = { x: 0, z: 0, t: 0, look: '' }; hist: { x: number; z: number; hp: number }[] = []; ten = 0; bladeT = 0; zapN = 0; trio = 0; trioId = 0; pactN = 0; aimT = 0; /** the six items it is after, in order */ build: string[] = []; atkMove = false; stop = false; auto = false; recall = 0; respawn = 0; hyper = 0; double = 0; combo = 0; pow = 0; /** power from items and passives alone; `pow` above is what shields, heals and item effects use, where every stat helps a little */ ap = 0; crit = 0; cdr = 0; ls = 0; pen = 0; hpr = 0; dmgDone = 0; skillDmg = 0; dmgTaken = 0; turretDmg = 0; healed = 0;
   /** pause between jumps, belt underfoot (-1 none), trampoline a bot is heading for; time hidden in grass, first strike ready, pause between those */ hopCd = 0; belt = -1; via = -1; ambT = 0; amb = 0; ambCd = 0;
   mx = 0; mz = 0; hold = false; wish: Unit | null = null; chase = false; bot = true; name: string; /** who is playing it online */ nick = ''; tune: number; first: 'near' | 'low' = 'near'; lastHero: Hero | null = null;
   constructor(public def0: HeroDef, team: number, public slot: number, public spells: [Spell, Spell], public role: Role = def0.role) { super('hero', team, 0, 0); this.name = def0.name; this.pa = { ...PASSIVES[def0.id] }; this.tune = TUNE[def0.id] ?? 1; this.r = .8; }
@@ -96,8 +101,8 @@ export class World {
     const b = BASE[h.role], s = h.def0.baseStats, sum = s.power + s.speed + s.defense, p = s.power / sum * 3 - 1, sp = s.speed / sum * 3 - 1, d = s.defense / sum * 3 - 1, l = h.lvl - 1, k = h.tune, old = h.max; let atk = 0, pow = 0, hp = 0, def = 0, as = 0, ms = 0; h.crit = h.clan === 'Banditini' ? .1 : 0; h.cdr = h.clan === 'Drinkellini' ? .1 : 0; h.ls = 0; h.pen = 0; h.hpr = 0; h.rules.clear(); const g = TL.gains(h, this.night); h.size = 1 + g.size; h.r = .8 * (1 + g.size * .5); h.cdr += g.cdr; h.ls += g.ls; as += g.as; ms += g.ms; pow += g.pow; def += g.def; atk += TL.flat(h);
     for (const i of h.items) { const t = ITEMS[i]; atk += t.atk ?? 0; pow += t.pow ?? 0; hp += t.hp ?? 0; def += t.def ?? 0; as += t.as ?? 0; ms += t.ms ?? 0; h.crit += t.crit ?? 0; h.cdr += t.cdr ?? 0; h.ls += t.ls ?? 0; h.pen += t.pen ?? 0; h.hpr += t.regen ?? 0; if (t.rule) h.rules.add(t.rule); }
     if (h.elixir > 0) { atk += 25; pow += 25; hp += 250; } if (h.hyper > 0) h.cdr += .12; h.cdr = Math.min(.45, h.cdr); h.pen = Math.min(.55, h.pen); h.crit = Math.min(1, h.crit); h.max = Math.round((b.hp + b.hpl * l) * (1 + d * .16) * (.5 + k * .5) * (1 + g.hp) + hp); h.atk = (b.atk + b.atkl * l) * (1 + p * .16) * (1 + g.atk) + atk;
-    // every item helps skills a little, so tanks and fighters never end up with empty kits
-    h.pow = (atk * .8 + pow + hp * .06 + def * .55) * (h.rules.has('amp') ? 1.25 : 1); h.def = (b.def + b.defl * l) * (1 + d * .2) + def; h.as = Math.min(2.6, b.as * (1 + l * .018 + as)); h.ms = b.ms * (1 + sp * .1) + ms; h.range = (h.def0.ranged ? 6.6 : 2.5) + g.range + g.size * .5; if (old > 1) h.hp = Math.max(1, h.hp + Math.max(0, h.max - old)); h.hp = Math.min(h.hp, h.max);
+    // shields, heals and item effects take a little from every item, so tanks and fighters never end up with empty ones; what a skill's damage grows with is in data/scaling.ts
+    const amp = h.rules.has('amp') ? 1.25 : 1; h.ap = pow * amp; h.pow = (atk * .8 + pow + hp * .06 + def * .55) * amp; h.def = (b.def + b.defl * l) * (1 + d * .2) + def; h.as = Math.min(2.6, b.as * (1 + l * .018 + as)); h.ms = b.ms * (1 + sp * .1) + ms; h.range = (h.def0.ranged ? 6.6 : 2.5) + g.range + g.size * .5; if (old > 1) h.hp = Math.max(1, h.hp + Math.max(0, h.max - old)); h.hp = Math.min(h.hp, h.max);
   }
   say(text: string, team: number, id = 0, big = false) { if (!this.quiet) this.ev.push({ t: 'call', text, team, id, big }); }
   hostile(a: Unit, b: Unit) { return a.team !== b.team && b.alive && !b.locked && b.inv <= 0; }
@@ -109,7 +114,8 @@ export class World {
   defOf(u: Unit) { return Math.max(0, u.def + sum(u, 'def') - (u.shredT > 0 ? u.shred : 0)); }
   reach(u: Unit) { return u.range + sum(u, 'range'); }
   heal(u: Unit, n: number, show = true) { if (!u.alive) return; if (u.cutT > 0) n *= .6; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (u instanceof Hero) u.healed += u.hp - b; if (show && u.hp - b > 12) this.ev.push({ t: 'heal', id: u.id, n: Math.round(u.hp - b) }); }
-  hurt(src: Unit | null, t: Unit, raw: number, skill = false, crit = false, quietly = false): number {
+  hurt(src: Unit | null, t: Unit, raw: number, skill = false, crit = false, quietly = false, pure = false): number {
+    const given = raw;
     if (!t.alive || t.locked || this.over >= 0 || t.inv > 0) return 0; const h = src instanceof Hero ? src : src?.owner ?? null, building = t.kind === 'tower' || t.kind === 'core'; if (building && (skill || src?.kind === 'pet')) return 0; if (skill && h && t.act?.m === 'parry' && src === h && t.act.t >= t.act.dur - .55) parry(this, h);
     if (src && src.weakT > 0) raw *= 1 - src.weak; if (h && src === h && h.amb > 0 && !quietly) raw *= strikeOut(this, h, t); if (h) {
       raw *= (1 + Math.min(.16, Math.max(0, h.aura - 100) / 100 * (h.clan === 'Cosmicini' ? .013 : .01))) * h.tune * (1 + h.pactN); if (h.clan === 'Animalini') raw *= 1 + Math.min(.09, .03 * this.heroes.filter(a => a !== h && a.team === h.team && a.alive && dist(a, h) < 10).length); if (h.double > 0 && !skill) raw *= 1.12; raw = TL.deal(this, h, t, raw, skill);
@@ -119,7 +125,7 @@ export class World {
     if (src && (src.kind === 'tower' || src.kind === 'core') && (t.kind === 'minion' || t.kind === 'pet')) raw = Math.max(raw, t.max * .36);
     if (t instanceof Hero && src && !quietly) { raw = TL.take(this, src, t, raw, skill); if (raw < 0) { this.ev.push({ t: 'miss', id: t.id }); src.combat = 4; return 0; } }
     let tank = 1; for (const m of t.mods) if (m.m.tank) tank *= 1 - m.m.tank; if (t instanceof Hero && !skill && src && src.kind !== 'tower' && src.kind !== 'core' && t.rules.has('soak')) tank *= .87;
-    const df = this.defOf(t) * (1 - (h?.pen ?? 0)); let n = raw * 100 / (100 + df) * Math.max(.25, tank); const dealt = Math.min(n, t.hp + t.shield); if (t.shield > 0) { const a = Math.min(t.shield, n); t.shield -= a; n -= a; } t.hp -= n; if (!quietly && t.sleep > 0 && this.t > t.sleepAt) t.sleep = 0;
+    const df = this.defOf(t) * (1 - (h?.pen ?? 0)); let n = pure ? given : raw * 100 / (100 + df) * Math.max(.25, tank); const dealt = Math.min(n, t.hp + t.shield); if (t.shield > 0) { const a = Math.min(t.shield, n); t.shield -= a; n -= a; } t.hp -= n; if (!quietly && t.sleep > 0 && this.t > t.sleepAt) t.sleep = 0;
     if (h && t.kind === 'hero' && t.alive && t.hp > 0 && t.hp < t.max * .06 && h.rules.has('end')) t.hp = 0;
     if (src) {
       if (!quietly) { src.combat = 4; src.reveal = 1.4; if (src.stealth > 0) src.stealth = 0; } if (h) { h.combat = 4; if (t.kind === 'hero') { h.dmgDone += dealt; h.aggro = 2.5; t.hitBy.set(h.id, this.t); if (skill) h.skillDmg += dealt; } else if (building) h.turretDmg += dealt; else t.hitBy.set(h.id, this.t); const ls = h.ls + sum(h, 'steal'); if (ls && !building && !quietly) this.heal(h, dealt * ls * (skill ? .4 : 1), false); }
@@ -188,7 +194,7 @@ export class World {
     for (const u of this.units) { if (u.kind === 'tower' || u.kind === 'core' || !u.alive) continue; for (const tm of [0, 1]) { if (u.team === tm) { u.seen[tm] = true; continue; } let s = false; for (const v of this.units) { if (v.team !== tm || !v.alive) continue; const d = dist(u, v), vr = v.kind === 'hero' ? br : v.kind === 'minion' ? br * .6 : v.kind === 'pet' ? v.sub === 'ward' ? 9 : 6 : 13; if (d > vr) continue; if (u.stealth > 0 && u.reveal <= 0 && !(v.kind === 'tower' && d < 6)) continue; if (u.bush >= 0 && u.reveal <= 0 && v.bush !== u.bush && d > 2.2) continue; s = true; break; } u.seen[tm] = s; } }
   }
   /** Damage of a skill right now: rank, level, items */
-  scale(h: Hero, sk: Skill, rank = 1) { const r = Math.max(1, rank) - 1, c = grown(sk, rank).curve; if (!sk.dmg) return 0; return sk.ult ? sk.dmg * ((c === 'd' ? .62 + .24 * r : c === 'h' ? .74 + .12 * r : .86) + h.lvl * .01) + (h.pow * 1.15 + Math.max(0, h.atk - 50) * .4) * sk.dmg / 650 : sk.dmg * ((c === 'd' ? .6 + .2 * r : c === 'h' ? .7 + .11 * r : .82) + h.lvl * .014) + (h.pow * .6 + Math.max(0, h.atk - 50) * .22) * sk.dmg / 260; }
+  scale(h: Hero, sk: Skill, rank = 1) { const r = Math.max(1, rank) - 1, c = grown(sk, rank).curve; if (!sk.dmg) return 0; const [ra, rp, rl] = rate(h.def0.id, Math.max(0, h.def0.kit.findIndex(k => k.name === sk.name))), bonus = Math.max(0, h.atk - 50) * ra + h.ap * rp + Math.max(0, h.max - 1100) * rl; return sk.ult ? sk.dmg * ((c === 'd' ? .62 + .24 * r : c === 'h' ? .74 + .12 * r : .86) + h.lvl * .01) + bonus * 1.92 * sk.dmg / 650 : sk.dmg * ((c === 'd' ? .6 + .2 * r : c === 'h' ? .7 + .11 * r : .82) + h.lvl * .014) + bonus * sk.dmg / 260; }
   /** Healing or shield a skill gives in this hero's hands, for the tips; the same sums as in cast.ts */
   amount(h: Hero, shield: boolean, v: number, sk: Skill) { const area = !shield && sk.ops.some(o => o.k === 'zone' && !!o.heal); return shield ? v * might(h) + h.pow * .3 + (h.max - 1100) * .06 : area ? v * might(h) + h.pow * .06 : v * might(h) + h.pow * .35; }
   cool(h: Hero, i: number) { const r = Math.max(1, h.ranks[i]) - 1; const k = h.kit(i); return k.cd * (1 - h.cdr) * (1 - r * k.cut); }
@@ -209,13 +215,13 @@ export class World {
   /** Which slot holds this battle spell, or -1 */
   slotOf(h: Hero, s: Spell) { return h.spells.indexOf(s); }
   useSpell(h: Hero, tx: number, tz: number, slot = 0) {
-    const s = h.spells[slot]; if (!h.alive || h.spellCds[slot] > 0 || this.over >= 0 || (this.out(h) && s !== 'cleanse' && s !== 'barrier')) return false; const x = h.x, z = h.z; let dx = tx - x, dz = tz - z; const d = hyp(dx, dz) || 1, foes = () => this.heroes.filter(u => this.hostile(h, u) && u.seen[h.team] && dist(u, h) < 6.5);
+    const s = h.spells[slot], worth = (i = 0) => WORTH[s][i](h.lvl); if (!h.alive || h.spellCds[slot] > 0 || this.over >= 0 || (this.out(h) && s !== 'cleanse' && s !== 'barrier')) return false; const x = h.x, z = h.z; let dx = tx - x, dz = tz - z; const d = hyp(dx, dz) || 1, foes = () => this.heroes.filter(u => this.hostile(h, u) && u.seen[h.team] && dist(u, h) < 6.5);
     if (s === 'flicker') { if (h.root > 0) return false; const m = Math.min(5.5, Math.max(2, d)); h.x += dx / d * m; h.z += dz / d * m; collide(h, .5); h.px = h.x; h.pz = h.z; h.dash = null; this.halt(h); }
-    else if (s === 'retribution') { const t = this.units.filter(u => u.alive && u.team !== h.team && (u.kind === 'camp' || u.kind === 'minion' || u.kind === 'boss') && dist(u, h) < 6 + u.r).sort((a, b) => b.max - a.max)[0]; if (!t) return false; dx = t.x; dz = t.z; this.hurt(h, t, (480 + h.lvl * 75) / 1.3, true); this.heal(h, 80 + h.lvl * 10); }
-    else if (s === 'execute') { const t = foes().sort((a, b) => a.hp - b.hp)[0]; if (!t) return false; dx = t.x; dz = t.z; t.cutT = 4; t.dots.push({ v: (110 + h.lvl * 24) / 4, t: 4, src: h }); this.hurt(h, t, 30 + h.lvl * 8, true); }
-    else if (s === 'exhaust') { const t = foes().sort((a, b) => dist(a, h) - dist(b, h))[0]; if (!t) return false; dx = t.x; dz = t.z; t.slowV = Math.max(t.slowV, .4); t.slowT = Math.max(t.slowT, 3); t.weak = .35; t.weakT = 3; }
-    else if (s === 'heal') { const a = this.heroes.filter(o => o !== h && o.team === h.team && o.alive && dist(o, h) < 9).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; for (const o of a ? [h, a] : [h]) { this.heal(o, 90 + h.lvl * 18); this.sim.buff(o, { dur: 1.5, ms: .3 }, null, 1); } }
-    else if (s === 'ghost') this.sim.buff(h, { dur: 6, ms: .4, look: 'speed' }, null, 1); else if (s === 'barrier') { h.shield = Math.max(h.shield, 130 + h.lvl * 24); h.shT = 2.5; } else this.clean(h);
+    else if (s === 'retribution') { const t = this.units.filter(u => u.alive && u.team !== h.team && (u.kind === 'camp' || u.kind === 'minion' || u.kind === 'boss') && dist(u, h) < 6 + u.r).sort((a, b) => b.max - a.max)[0]; if (!t) return false; dx = t.x; dz = t.z; this.hurt(h, t, worth(), true, false, false, true); this.heal(h, worth(1)); }
+    else if (s === 'execute') { const t = foes().sort((a, b) => a.hp - b.hp)[0]; if (!t) return false; dx = t.x; dz = t.z; t.cutT = 4; t.dots.push({ v: worth() * .2, t: 4, src: h, pure: true }); this.hurt(h, t, worth() * .2, true, false, false, true); }
+    else if (s === 'exhaust') { const t = foes().sort((a, b) => dist(a, h) - dist(b, h))[0]; if (!t) return false; dx = t.x; dz = t.z; t.slowV = Math.max(t.slowV, worth() / 100); t.slowT = Math.max(t.slowT, 3); t.weak = worth(1) / 100; t.weakT = 3; }
+    else if (s === 'heal') { const a = this.heroes.filter(o => o !== h && o.team === h.team && o.alive && dist(o, h) < 9).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; for (const o of a ? [h, a] : [h]) { this.heal(o, worth()); this.sim.buff(o, { dur: 1.5, ms: .3 }, null, 1); } }
+    else if (s === 'ghost') this.sim.buff(h, { dur: 6, ms: worth() / 100, look: 'speed' }, null, 1); else if (s === 'barrier') { h.shield = Math.max(h.shield, worth()); h.shT = 2.5; } else this.clean(h);
     h.spellCds[slot] = SPELLS[s].cd; h.recall = 0; const self = s === 'heal' || s === 'ghost' || s === 'barrier' || s === 'cleanse', f = s === 'flicker'; this.ev.push({ t: 'spell', id: h.id, s, x, z, x2: f ? h.x : self ? h.x : dx, z2: f ? h.z : self ? h.z : dz }); return true;
   }
   private clean(h: Hero) { h.stun = h.sleep = h.fear = h.charm = h.hex = h.root = h.mute = h.slowT = h.air = 0; h.dots = []; h.ten = .65; this.later.push({ at: this.t + 3, f: () => { h.ten = 0; } }); this.sim.buff(h, { dur: 1.5, ms: .25 }, null, 1); }
@@ -337,7 +343,7 @@ export class World {
   private timers(u: Unit) {
     if (u.cd > 0) u.cd -= TICK; if (u.openT > 0) u.openT -= TICK; if (u.combat > 0) u.combat -= TICK; if (u.reveal > 0) u.reveal -= TICK; if (u.aggro > 0) u.aggro -= TICK; if (u.slowT > 0) u.slowT -= TICK; if (u.stealth > 0) u.stealth -= TICK; if (u.castT > 0) u.castT -= TICK; if (u.inv > 0) u.inv -= TICK; if (u.stun > 0) u.stun -= TICK; if (u.air > 0) u.air -= TICK; if (u.root > 0) u.root -= TICK; if (u.mute > 0) u.mute -= TICK; if (u.fear > 0) u.fear -= TICK; if (u.charm > 0) u.charm -= TICK; if (u.sleep > 0) u.sleep -= TICK; if (u.hex > 0) u.hex -= TICK; if (u.weakT > 0) u.weakT -= TICK; if (u.shredT > 0) u.shredT -= TICK; if (u.cutT > 0) u.cutT -= TICK; if (u.numbT > 0) u.numbT -= TICK; if (u.shT > 0 && (u.shT -= TICK) <= 0) u.shield = 0;
     for (let i = u.mods.length - 1; i >= 0; i--) { const o = u.mods[i]; o.t -= TICK; if (o.t <= 0 || (o.m.end && o.sh && u.shield <= 0)) { u.mods.splice(i, 1); if (o.m.end && o.c) this.sim.run(o.m.end, { ...o.c, bx: undefined, bz: undefined, h: u as Hero }); } }
-    if (u.dots.length) { for (const d of u.dots) d.t -= TICK; if ((this.tick + u.id) % 15 === 0) { for (const d of [...u.dots]) if (u.alive) this.hurt(d.src, u, d.v * .5, true, false, true); } u.dots = u.dots.filter(d => d.t > 0); }
+    if (u.dots.length) { for (const d of u.dots) d.t -= TICK; if ((this.tick + u.id) % 15 === 0) { for (const d of [...u.dots]) if (u.alive) this.hurt(d.src, u, d.v * .5, true, false, true, d.pure); } u.dots = u.dots.filter(d => d.t > 0); }
   }
   private bump(u: Unit, b: Unit, r: number) { const dx = u.x - b.x, dz = u.z - b.z, m = r + u.r * .7; if (dx > m || dx < -m || dz > m || dz < -m) return; const d = hyp(dx, dz); if (d < m && d > .001) { const k = (m - d) / d, w = b.x > b.z ? k * .25 : -k * .25; u.x += dx * k + dz * w; u.z += dz * k - dx * w; } }
 }

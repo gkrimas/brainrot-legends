@@ -15,12 +15,13 @@ npm run dev
 
 ## O jogo
 
-- **50 heróis** modelados no Blender. Cada um tem quatro habilidades próprias (Q, W, E, R), passiva própria e passiva de clã. Subir uma habilidade melhora o que ela faz (atordoar por mais tempo, escudo maior, mais alcance, mais armadilhas), e só as de dano ganham dano cheio; a dica mostra os números de cada nível. Você escolhe o que upar a cada nível: Tung Tung cresce a cada nível, por exemplo.
+- **50 heróis** modelados no Blender. Cada um tem quatro habilidades próprias (Q, W, E, R), passiva própria e passiva de clã. Subir uma habilidade melhora o que ela faz (atordoar por mais tempo, escudo maior, mais alcance, mais armadilhas), e só as de dano ganham dano cheio; a dica mostra os números de cada nível. O dano de cada uma também cresce com ataque, poder ou vida, conforme o herói (`src/data/scaling.ts`), e a dica diz quanto. Você escolhe o que upar a cada nível: Tung Tung cresce a cada nível, por exemplo.
 - **Dois mundos**: o lado azul é um circuito inflável de game show; o vermelho é um labirinto de escritórios amarelos em que as paredes mudam a cada 18 s; o rio entre eles é uma piscina de bolinhas.
 - **Moitas de emboscada**: 46 moitas em becos do labirinto, na beira das rotas e em volta dos chefes. Um segundo escondido prepara a emboscada: o primeiro golpe em um herói dá 16% a mais de dano e lentidão.
 - **Esteiras e trampolins**: esteiras carregam os heróis no sentido das setas (da base para as rotas laterais e dentro da jungle); trampolins no lado azul e buracos sem fundo no vermelho jogam por cima das paredes e do meio.
 - **No escuro**: de noite e nos apagões (a partir de 3:20, a cada 2min30), uma criatura caça quem está sozinho na jungle. Ela só anda pelas costas: encarar até ela sumir rende ouro e Aura.
 - **Data centers**: a base de cada lado é um data center de IA com nomes de paródia, ocidentais no azul e chinesas no vermelho.
+- **Feitiços** de batalha que crescem com o nível do herói, com os números na tela de escolha. O Cooked (o ignite) ignora a defesa.
 - **Tropas** próprias de cada lado: crianças de olhos arregalados no celular contra bonecos de bloco sem skin, com magos e catapultas.
 - **Monstros com golpes**: todo golpe é avisado no chão e pede uma resposta: sair, chegar perto, sair da frente, não parar ou ficar parado. No brilho dourado, atacar dá *parry*: o monstro fica tonto e leva 35% a mais de dano.
 - **Loja** com 80 itens em árvores de construção, aberta em qualquer lugar do mapa. Antes da partida você escolhe uma de três builds da função (uma já vem recomendada para o herói) ou monta a sua.
@@ -57,6 +58,8 @@ Para rodar as próprias contas e partidas:
 4. Gere o site com `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_SERVER`. Sem essas três variáveis, o jogo sai só com o treino contra bots.
 
 Site e servidor precisam sair da mesma versão do código: regras diferentes são recusadas com um aviso para atualizar a página. `npm run online` testa o servidor sem navegador, e `npm run same` confere que a simulação dá o mesmo resultado em todo motor de JavaScript.
+
+No celular os botões são translúcidos (dá para ajustar em Ajustes), a partida abre em tela cheia no Android e, no iPhone, pelo atalho "Adicionar à Tela de Início".
 
 ## Equilíbrio
 
