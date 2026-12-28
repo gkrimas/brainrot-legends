@@ -63,7 +63,7 @@ No celular os botões são translúcidos (dá para ajustar em Ajustes), a partid
 
 ## Equilíbrio
 
-Medido em 400 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 47,5% de vitórias, heróis entre 36% e 60% (cerca de 80 partidas cada: o desvio medido foi 5,3 pontos, e só a sorte já daria 5,6), duração mediana de 9min24. Entre bots, a equipe do jogador vence 86% no Noob, 54% no Sigma e 40% no Aura infinita (80 partidas por nível).
+Medido em 600 partidas de bot contra bot, com sementes que não foram usadas no ajuste: lado azul 51% de vitórias, heróis entre 42% e 57% (cerca de 120 partidas cada: o desvio medido foi 3,8 pontos, e só a sorte já daria 4,6), duração mediana de 9min24. Entre bots, a equipe do jogador vence 90% no Noob, 52% no Sigma e 38% no Aura infinita (80 partidas por nível).
 
 ## Código
 
