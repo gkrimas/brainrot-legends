@@ -8,7 +8,6 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json",
     "sheets": "node tools/sheets.mjs",
-    "maze": "esbuild tools/maze.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/maze.mjs --log-level=error && node node_modules/.cache/maze.mjs",
     "builds": "esbuild tools/builds.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/builds.mjs --log-level=error && node node_modules/.cache/builds.mjs",
     "voice": "node tools/voice.mjs",
     "beasts": "esbuild tools/beasts.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/beasts.mjs --log-level=error && node node_modules/.cache/beasts.mjs",

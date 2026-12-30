@@ -61,27 +61,6 @@ def tiles(x0,x1,y,z,h,n,both=True): # painted tiles along a white band
         for k in((1,-1) if both else (1,)):
             G(AZ,[B(cx,y,k*z,h*.62,h*.62,.015,.01,(0,0,.785))],'plastic',.005,.05,ratio=.4); G('#ffc52e',[B(cx,y,k*(z+.012),h*.26,h*.26,.015,.01,(0,0,.785))],'plastic',.005,.04,ratio=.4)
 # --- blue side ---
-def w_wall_b(): # hedge in a tiled planter, full of lemons
-    CAPT[0]=3400; G('#fbf6ea',[B(0,.36,0,3.22,.34,.5,.05)],'paper',.01,.09,ratio=.2); tiles(-3.15,3.15,.36,.5,.34,8); G(TERRA,[B(0,.74,0,3.3,.09,.58,.06),B(0,.06,0,3.3,.08,.58,.05)],'stone',.01,.08,ratio=.2,col2='#a84a22')
-    G('#2f7a26',[B(0,1.4,0,3.1,.66,.4,.24)],'moss',.03,.09,ratio=.2,col2='#1c5420',disp=bump(.05,9)); leafcards([(x,1.62+.1*math.sin(x*3),0,.52) for x in np.linspace(-2.8,2.8,9)],['#2f7a26','#4f9e2e','#86c43a'],300,.34,3,fin='leaf'); r=rnd(4)
-    for i in range(13): x=-2.9+i*.48; k=1 if i%2 else -1; ball(x,1.35+r.uniform(-.2,.55),k*r.uniform(.42,.52),.15,'peel','#ffd92a',sy=1.18,seg=8)
-def w_wall_b1(): # market crates: bananas, oranges, and one banana that looks back
-    CAPT[0]=3600; r=rnd(6)
-    def crate(x,y,w,col):
-        for k in(-1,1): G(col,[B(x,y+.18+.27*i,k*.46,w,.11,.04,.02) for i in range(3)],'wood',.005,.06,ratio=.25,col2='#8a5424'); G(col,[B(x+k*w,y+.18+.27*i,0,.04,.11,.46,.02) for i in range(3)],'wood',.005,.06,ratio=.25,col2='#8a5424')
-        G('#8a5a2c',[B(x+a*(w-.05),y+.44,b*.41,.06,.44,.06,.02) for a in(-1,1) for b in(-1,1)],'wood',.005,.06,ratio=.3,col2='#5a3414'); G('#5a3a1c',[B(x,y+.5,0,w-.05,.1,.42,.02)],'wood',.005,.09,ratio=.2)
-    for i in range(3): crate(-2.15+2.15*i,0,1.03,['#e0a45a','#d8924a','#e8b46a'][i])
-    crate(-1.35,.88,1.0,'#e8b46a'); crate(1.1,.88,1.2,'#d8924a')
-    G('#ffd22e',[banana(-1.35+r.uniform(-.7,.7),1.82+.1*(i%3),r.uniform(-.28,.28),.95,r.uniform(-.5,.5)) for i in range(10)],'peel',.01,.055,ratio=.3,col2='#e0a81a'); [ball(1.1+r.uniform(-.95,.95),1.75+.12*(i%2),r.uniform(-.3,.3),.2,'peel',['#ff8a1c','#ff9d2e','#f4701c'][i%3],seg=9) for i in range(15)]; [ball(-2.75+.42*i,.98,(-.15 if i%2 else .15),.2,'peel','#e8362e',seg=9) for i in range(1)]
-    G('#ffd22e',[C(-1.35,1.5,.1,-1.35,2.5,.12,.3,.26),C(-1.35,2.5,.12,-1.2,2.85,.05,.24,.07)],'peel',.08,.05,ratio=.3,col2='#e8b020'); mug(-1.35,2.4,.34,.42,'#ffd22e','peel','#3a2a12',.55); [ball(2.7,1.02+.0*i,.0,.3,'melon','#fff',seg=12) for i in range(1)]
-def w_wall_b2(): # surfboards stuck in the sand, two of them hungry
-    CAPT[0]=3000; G('#f0d79a',[E(x,.02,0,.85,.24,.62) for x in np.linspace(-2.7,2.7,6)],'cloth',.2,.09,ratio=.2,col2='#d4ac66',disp=bump(.02,8)); C2=[('#ff5a4a','#fff2d8'),('#25a7d8','#ffffff'),('#ffc52e','#ff5a4a'),('#2fbf9a','#fff2d8'),('#5b7185','#e4e6e2'),('#ff8ab0','#ffffff'),('#2f6fd0','#ffd92a'),('#ff8a2a','#ffffff'),('#5b7185','#e4e6e2')]; r=rnd(5)
-    for i,(a,b) in enumerate(C2):
-        x=-2.85+.7125*i; h=1.18+.12*((i*7)%3); t=r.uniform(-.05,.05); sh=a=='#5b7185'; G(a,[E(x,h+.12,0,.36,h,.085,(0,0,t))],'plastic',.02,.06,ratio=.3); 
-        for k in(-1,1):
-            if sh: [ball(x+q*.13,h*1.42,k*.085,.075,'eye','#ffffff',sz=.4,seg=8) for q in(-1,1)]; [ball(x+q*.12,h*1.42,k*.115,.036,'eye','#120d18',sz=.4,seg=6) for q in(-1,1)]; G('#7a1c26',[E(x,h*1.02,k*.075,.23,.16,.03)],'mouth',.01,.035,ratio=.4); [cone((x+q*.07,h*1.02+.13,k*.1),(x+q*.07,h*1.02+.03,k*.11),.035,'bone','#ffffff',3) for q in(-2,-1,0,1,2)]
-            else: G(b,[B(x,h+.12,k*.08,.055,h*.8,.014,.01,(0,0,t)),B(x,h*1.3,k*.078,.27,.06,.014,.01,(0,0,t+.5)),B(x,h*1.3-.2,k*.08,.29,.045,.014,.01,(0,0,t+.5))],'plastic',.005,.045,ratio=.3)
-    G('#c9995a',[C(-3.15,.95,k*.13,3.15,.95,k*.13,.045) for k in(-1,1)],'cloth',.01,.05,ratio=.3); [G('#a8743a',[C(k*3.15,0,0,k*3.15,1.5,0,.11,.09)],'wood',.01,.06,ratio=.3) for k in(-1,1)]
 def w_tree0(): # banana tree with company
     CAPT[0]=3400; b=Blades(); r=rnd(2); G('#9ab04a',chain([(0,0,0),(.06,.9,0),(0,1.8,.03),(0,2.3,0)],[.36,.27,.22,.17]),'bark',.05,.06,ratio=.3,col2='#6a5a2a')
     for i in range(10): a=i*TAU/10+r.uniform(-.2,.2); b.leaf((0,2.25,0),a,1.0-.35*(i%2),1.95+r.uniform(-.2,.3),.36,1.75,['#4fa82e','#6cc23a','#3a8f2a'][i%3],8,.35,.22)
@@ -160,22 +139,6 @@ def w_star(): # starfish and a shell
 def w_tuft_b(): # grass and small flowers
     CAPT[0]=160; b=Blades(); r=rnd(4); [b.leaf((math.sin(i*2.4)*.2,0,math.cos(i*2.4)*.2),i*2.4,1.3,r.uniform(.4,.65),.045,.9,['#6cbf3a','#8ed24a','#4fa838'][i%3],3,.3) for i in range(12)]; b.done(); [ball(math.sin(i*2.1)*.24,.36+.07*i,math.cos(i*2.1)*.24,.075,'leaf',['#ffffff','#ffd22e','#ff7aa8'][i],sy=.6,seg=5) for i in range(3)]
 # --- red side ---
-def w_wall_r(): # palisade of logs that would rather sleep
-    CAPT[0]=5200; r=rnd(12); X=np.linspace(-2.85,2.85,8)
-    for i,x in enumerate(X):
-        h=2.05+.2*((i*5)%4); c,d=[('#a9662f','#5a2c10'),('#8f5426','#4a240e'),('#b9763a','#6a3814')][i%3]; q={1:(1.55,.5,.72,-.1,0),4:(1.75,.5,.45,.12,5),6:(1.5,.48,.62,-.12,0)}.get(i); k={0:(1.5,.48,.6,-.1,0),3:(1.65,.5,.7,.1,4),5:(1.8,.5,.4,0,0)}.get(i); log(x,0,h,0,.4,c,d,seg=12,face=q,back=k)
-    G('#d8b878',[C(-3.2,y,k*.41,3.2,y,k*.41,.05) for y in(.55,.68) for k in(-1,1)],'cloth',.01,.055,ratio=.3,col2='#a88a50'); G('#4a7a3a',[E(x+.35,.05,k*.35,.3,.16,.22) for x in X[:-1:2] for k in(-1,1)],'moss',.05,.07,ratio=.25,col2='#1f4a3a',disp=bump(.03,12))
-def w_wall_r1(): # boulders under roots, with mushrooms that light the way
-    CAPT[0]=4200; r=rnd(15); G('#5f6488',[E(x,.75+.25*((i*3)%3),0,.75,1.15+.2*(i%2),.52,(0,0,r.uniform(-.2,.2))) for i,x in enumerate(np.linspace(-2.65,2.65,7))],'stone',.18,.09,ratio=.18,col2='#343858',disp=bump(.06,4)); G('#4f8a5a',[E(x,1.85+.14*(i%2),0,.6,.2,.42) for i,x in enumerate(np.linspace(-2.6,2.6,7))],'moss',.12,.08,ratio=.22,col2='#1f4a48',disp=bump(.05,8))
-    for i in range(5): x=-2.6+1.3*i; k=1 if i%2 else -1; G('#6a4a36',chain([(x-.7,2.15,0),(x-.2,1.75,k*.5),(x+.2,.9,k*.6),(x+.6,.05,k*.75)],[.1,.12,.12,.07]),'bark',.03,.07,ratio=.3,col2='#33221c')
-    for x,z,h,q,c,g in((-1.6,.62,.5,.34,'#e8483a','#ffe08a'),(1.1,.65,.7,.42,'#8a4ae0','#8ffff0'),(1.7,.72,.35,.25,'#8a4ae0','#8ffff0'),(-.4,-.66,.6,.38,'#2f8ae0','#c8ffff'),(2.4,-.6,.4,.3,'#e8483a','#ffe08a')): shroom(x,z,h,q,c,g)
-    for k in(-1,1): mug(k*-.3,1.3,k*.5,.5,'#5f6488','stone','#ffb52a',.35,.15,'#343858',yaw=0 if k>0 else math.pi)
-def w_wall_r2(): # bamboo with slit drums that are looking
-    CAPT[0]=4200; r=rnd(16)
-    for i in range(17): x=-3.05+.381*i; h=2.1+r.uniform(-.25,.4); lathe([(.1,0),(.105,h*.3),(.13,h*.31),(.1,h*.32),(.1,h*.64),(.125,h*.65),(.095,h*.66),(.09,h),(.03,h-.04)],'skin',['#a8b84a','#c0b050','#8fa642'][i%3],at=(x,0,r.uniform(-.05,.05)),seg=8,col2='#6a7a30')
-    G('#7a5a2c',[C(-3.2,y,k*.15,3.2,y,k*.15,.065) for y in(.6,1.55) for k in(-1,1)],'bark',.01,.06,ratio=.3,col2='#4a3418')
-    for x,k in((-1.9,1),(.1,1),(-.9,-1),(2.1,-1)): G('#a9662f',[C(x,.85,k*.42,x,1.75,k*.42,.27)],'wood',.02,.055,ratio=.3,col2='#5a2c10'); G('#2a120a',[B(x,1.02,k*.68,.045,.16,.03,.02)],'eye',.01,.03,ratio=.4); mug(x,1.5,k*.6,.32,'#a9662f','wood','#6a3a12',.6,.1,'#5a2c10',my=-.75,yaw=0 if k>0 else math.pi)
-    lantern(1.25,1.25,.45,.72,face=True); lantern(-2.75,1.25,-.45,.66,face=True,yaw=math.pi); G('#3a2014',[C(1.25,1.95,.1,1.25,1.95,.45,.03),C(-2.75,1.95,-.1,-2.75,1.95,-.45,.03)],'wood',.01,.04,ratio=.4)
 def w_dead0(): # tree with feet and a very long nose
     CAPT[0]=4600; b,d='#8a6a4c','#43301f'; G(b,[C(0,.7,0,0,2.1,0,.42,.36),C(0,1.9,0,.6,2.6,0,.15,.1),C(0,1.9,0,-.6,2.65,-.1,.15,.1),Mi(C(.2,.8,0,.38,.2,.05,.24,.22))],'bark',.12,.055,ratio=.28,col2=d); [foot(k*.42,0,.2,1.7,'#a08058','bark',k*.25,-k,.25,.05,nail='#d8bc92') for k in(-1,1)]; f='#b8946a'; G(f,[E(0,1.72,.3,.34,.36,.2),*chain([(0,1.72,.45),(0,1.45,.75),(0,1.05,.85),(0,.85,.78)],[.1,.15,.2,.13])],'skin',.09,.05,ratio=.3,col2='#86643e'); mug(0,1.8,.42,.44,f,'skin','#4a2a12',.55,.1,'#86643e',my=-1.0,mw=.36)
     L=[(0,2.85,0,.85),(.75,2.65,.05,.55),(-.75,2.7,-.1,.55),(0,2.6,-.6,.55),(.1,3.35,0,.5),(.1,2.65,.5,.42)]; G('#1f5a4a',[E(x,y,z,q*.88) for x,y,z,q in L],'moss',.15,.09,ratio=.2,col2='#123a40',disp=bump(.06,7)); leafcards(L,['#1f6a58','#2f8a62','#58b078'],360,.38,9,fin='leaf'); [ball(math.sin(i*2.4)*1.02,2.45+.12*i,math.cos(i*2.4)*.95,.09,'glow','#ffd86a',seg=6) for i in range(6)]
@@ -240,3 +203,25 @@ def w_sugar(): # sugar cube and a marshmallow, both floating
 def w_bean(): CAPT[0]=160; G('#5a2f16',[E(0,0,0,.24,.13,.16)],'skin',.02,.04,ratio=.3,col2='#33180a',cut=[(C(-.3,.14,0,.3,.14,0,.03),.03)])
 def w_plinth(): # stand for the statues
     CAPT[0]=900; lathe([(0,0),(1.9,0),(1.95,.15),(1.75,.3),(1.6,.42),(1.55,1.3),(1.7,1.42),(1.78,1.6),(1.65,1.7),(0,1.72)],'stone','#e8dcc0',seg=8,col2='#b8a47c'); [star(math.sin(i*TAU/8+.39)*1.5,.88,math.cos(i*TAU/8+.39)*1.5,.28,'gold','#ffc93a',.06,(0,i*TAU/8+.39,0)) for i in range(8)]
+def dome(cols,skin,dark,n,sz,seed): # round mass of leaves for the top of the jungle walls
+    G(skin,[E(0,.42,0,1.02,.7,.98)],'moss',.05,.12,ratio=.2,col2=dark,disp=bump(.08,5)); leafcards([(0,.72,0,.72),(.62,.5,.25,.5),(-.6,.5,-.2,.5),(-.1,.48,.62,.48),(.12,.5,-.62,.46)],cols,n,sz,seed,fin='leaf')
+def w_hedge(): # hedge full of lemons
+    CAPT[0]=620; dome(['#2f7a26','#4f9e2e','#86c43a'],'#2f7a26','#1c5420',210,.36,3); [ball(math.sin(i*2.4)*.86,.62+.16*(i%3),math.cos(i*2.4)*.86,.14,'peel','#ffd92a',sy=1.18,seg=6) for i in range(6)]
+def w_thick(): # undergrowth of the dark forest
+    CAPT[0]=620; dome(['#1f5a4a','#2f7a62','#3a5a9a','#56489a'],'#1f5a4a','#142f38',210,.38,7); [ball(math.sin(i*2.4)*.84,.66+.14*(i%3),math.cos(i*2.4)*.84,.11,'glow',['#8a6aff','#6ad8ff'][i%2],seg=6) for i in range(4)]
+def w_boards(): # three surfboards stuck on top of a wall, one of them hungry
+    CAPT[0]=1400
+    for i,(a,b,h,z,t) in enumerate([('#ff5a4a','#fff2d8',1.2,-.05,.1),('#5b7185','#e4e6e2',1.36,.12,0),('#ffc52e','#25a7d8',1.12,-.02,-.12)]):
+        x=(i-1)*.78; G(a,[E(x,h,z,.36,h,.085,(0,0,t))],'plastic',.02,.08,ratio=.2)
+        for k in(-1,1):
+            if i==1: [(ball(x+q*.13,h*1.34,z+k*.085,.08,'eye','#ffffff',sz=.4,seg=8),ball(x+q*.12,h*1.34,z+k*.118,.038,'eye','#120d18',sz=.4,seg=6)) for q in(-1,1)]; G('#7a1c26',[E(x,h*.96,z+k*.075,.24,.17,.03)],'mouth',.01,.035,ratio=.4); [cone((x+q*.075,h*.96+.14,z+k*.1),(x+q*.075,h*.96+.03,z+k*.11),.038,'bone','#ffffff',3) for q in(-2,-1,0,1,2)]
+            else: G(b,[B(x,h,z+k*.08,.055,h*.8,.014,.01,(0,0,t)),B(x,h*1.18,z+k*.078,.27,.06,.014,.01,(0,0,t+.5))],'plastic',.005,.045,ratio=.3)
+def w_crate(): # market crate with a banana that looks back
+    CAPT[0]=1100; r=rnd(6)
+    for k in(-1,1): G('#e0a45a',[B(0,.16+.25*i,k*.5,.92,.1,.04,.02) for i in range(3)],'wood',.005,.06,ratio=.25,col2='#8a5424'); G('#d8924a',[B(k*.92,.16+.25*i,0,.04,.1,.5,.02) for i in range(3)],'wood',.005,.06,ratio=.25,col2='#8a5424')
+    G('#5a3a1c',[B(0,.46,0,.86,.1,.46,.02)],'wood',.005,.09,ratio=.2); [ball(.42+r.uniform(-.38,.38),.72+.12*(i%2),r.uniform(-.32,.32),.19,'peel',['#ff8a1c','#ff9d2e','#f4701c'][i%3],seg=8) for i in range(8)]
+    G('#ffd22e',[C(-.42,.45,.05,-.42,1.35,.08,.3,.26),C(-.42,1.35,.08,-.27,1.72,.02,.24,.07)],'peel',.08,.05,ratio=.3,col2='#e8b020'); mug(-.42,1.26,.3,.42,'#ffd22e','peel','#3a2a12',.55)
+def w_post0(): CAPT[0]=190; log(0,-.3,1.7,0,.4,'#a9662f','#5a2c10',seg=11)
+def w_post1(): CAPT[0]=190; log(0,-.3,1.7,0,.4,'#8a5228','#46220e',seg=11)
+def w_post2(): CAPT[0]=640; log(0,-.3,1.9,0,.42,'#b9763a','#6a3814',seg=12,face=(1.3,.52,.6,-.1,0))
+def w_post3(): CAPT[0]=1100; log(0,-.3,2.1,0,.43,'#a9662f','#5a2c10',seg=12,face=(1.45,.54,.42,.14,4))

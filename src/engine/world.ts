@@ -8,9 +8,9 @@ import type { Op, Skill } from '../data/ops';
 import { BUILDS, ITEMS, type Rule } from '../data/items';
 import { TUNE } from '../data/balance';
 import { ghosts, route, strikeOut, toys, type Ghost } from './toys';
-import { BUSHES, CAMPS, CORE, PATHS, PIT, SPAWN, TOWERS, inRiver, phaseAt, rng, type CampKind, type P, hyp } from '../map/layout';
+import { CAMPS, CORE, PATHS, PIT, SPAWN, TOWERS, grassAt, inRiver, rng, type CampKind, type P, hyp } from '../map/layout';
 import { Caster, has, might, sum, type Ctx, type Dash, type On, type Shot, type Tie, type Trap, type Wall, type Zone } from './cast';
-import { clear, collide, findPath, ground, mazeTick, setMaze } from './nav';
+import { clear, collide, findPath, ground, setGround } from './nav';
 import { PASSIVES, type Passive } from '../data/passives';
 import * as TL from './talent';
 import { beast, parry, watch, type Act, type Move } from './beasts';
@@ -38,7 +38,7 @@ export type Ev =
   | { t: 'toy'; k: 'dark' | 'ready' | 'ambush' | 'hop' | 'clip' | 'land' | 'near' | 'lost' | 'grab' | 'stare'; id: number; x: number; z: number; by?: number }
   | { t: 'hit'; id: number; src: number; x: number; z: number; n: number; crit: boolean; skill: boolean } | { t: 'heal'; id: number; n: number } | { t: 'miss'; id: number }
   | { t: 'atk'; id: number; to: number } | { t: 'cast'; id: number; i: number; x: number; z: number; again: boolean } | { t: 'boom'; x: number; z: number; r: number; id: number; ult: boolean; look: string; shape: string; dir: number; ang: number; len: number; anim: string; size: number }
-  | { t: 'bolt'; id: number; x: number; z: number; x2: number; z2: number; look: string } | { t: 'mark'; id: number; n: number } | { t: 'snap'; id: number } | { t: 'slam'; id: number; x: number; z: number } | { t: 'use'; id: number; item: string; x: number; z: number } | { t: 'maze'; phase: number }
+  | { t: 'bolt'; id: number; x: number; z: number; x2: number; z2: number; look: string } | { t: 'mark'; id: number; n: number } | { t: 'snap'; id: number } | { t: 'slam'; id: number; x: number; z: number } | { t: 'use'; id: number; item: string; x: number; z: number }
   | { t: 'beast'; id: number; k: 'start' | 'fire' | 'parry' | 'early' | 'open'; m: Move; name: string; x: number; z: number; r: number; to: number }
   | { t: 'die'; id: number; by: number } | { t: 'gold'; id: number; n: number } | { t: 'lvl'; id: number } | { t: 'buy'; id: number; item: string }
   | { t: 'call'; text: string; team: number; id: number; big: boolean } | { t: 'feed'; a: number; b: number; text: string } | { t: 'spell'; id: number; s: string; x: number; z: number; x2: number; z2: number } | { t: 'over'; team: number };
@@ -83,7 +83,7 @@ export class World {
   /** monsters in the middle of a move */ mon: Unit[] = [];
   t = 0; tick = 0; units: Unit[] = []; heroes: Hero[] = []; towers: Unit[] = []; cores: Unit[] = []; shots: Shot[] = []; zones: Zone[] = []; ev: Ev[] = []; over = -1; score = [0, 0]; R: () => number; wave = 0; nextWave = 3; first = false; boss: Unit | null = null; bossAt = 75; bossKind: 'turtle' | 'lord' = 'turtle'; camps: { kind: CampKind; p: P; at: number; side: number; u: Unit | null }[]; night = 0; quiet = false; private sid = 1; salt = 0; dark = 0; walls: Wall[] = []; traps: Trap[] = []; ties: Tie[] = []; later: { at: number; f: () => void }[] = []; sim = new Caster(this); private spawnQ: { at: number; f: () => void }[] = [];
   constructor(picks: { id: string; team: number; role?: Role; spells?: [Spell, Spell]; build?: string[] }[], seed = 1) {
-    if (current) current.next = uid; current = this; uid = 1; setMaze(0, this.floor); this.R = rng(seed); this.salt = Math.floor(this.R() * 1e6); const n = [0, 0];
+    if (current) current.next = uid; current = this; uid = 1; setGround(this.floor); this.R = rng(seed); this.salt = Math.floor(this.R() * 1e6); const n = [0, 0];
     for (const p of picks) { const d = HERO[p.id], h = new Hero(d, p.team, n[p.team]++, p.spells ?? [...PAIR[p.role ?? d.role]], p.role ?? d.role); this.place(h); this.stats(h); h.hp = h.max; { const n = Math.floor(this.R() * 3); h.build = p.build?.length ? [...p.build] : BUILDS[h.role][n]; } this.heroes.push(h); this.units.push(h); }
     for (const [team, lane, tier, [x, z]] of TOWERS) { const u = new Unit('tower', team, x, z); u.lane = lane; u.tier = tier; u.max = u.hp = [0, 2700, 3200, 3700][tier]; u.atk = [0, 235, 290, 345][tier]; u.def = 28; u.range = 8.4; u.as = .85; u.r = 1.7; u.locked = tier > 1; this.towers.push(u); this.units.push(u); }
     CORE.forEach(([x, z], i) => { const u = new Unit('core', i, x, z); u.max = u.hp = 5500; u.def = 25; u.atk = 380; u.range = 9; u.as = .8; u.r = 3; u.locked = true; this.cores.push(u); this.units.push(u); }); this.lay();
@@ -91,11 +91,11 @@ export class World {
   }
   private place(h: Hero) { const [x, z] = SPAWN[h.team], a = h.slot * 1.257; const p = sin(a) * 2.6, q = cos(a) * 2.6; h.x = h.px = x + (h.team ? q : p); h.z = h.pz = z + (h.team ? p : q); h.dir = h.team ? -.785 : 2.356; }
   uid() { return this.sid++; }
-  private next = 0; private maze = 0; private floor = ground(0, []);
-  /** Redraws where one can walk: at the start, when the maze turns and when a tower falls */
-  private lay() { this.floor = ground(this.maze, [...this.towers.filter(t => t.alive), ...this.cores]); setMaze(this.maze, this.floor); }
-  /** Several matches can share this program on the server: puts this one's counters and maze in place. Call before anything that changes the match. */
-  enter() { if (current !== this) { if (current) { current.next = uid; } current = this; if (this.next) uid = this.next; setMaze(this.maze, this.floor); } }
+  private next = 0; private floor = ground([]);
+  /** Redraws where one can walk: at the start and when a tower falls */
+  private lay() { this.floor = ground([...this.towers.filter(t => t.alive), ...this.cores]); setGround(this.floor); }
+  /** Several matches can share this program on the server: puts this one's counters and floor in place. Call before anything that changes the match. */
+  enter() { if (current !== this) { if (current) { current.next = uid; } current = this; if (this.next) uid = this.next; setGround(this.floor); } }
   /** Recomputes everything that comes from role, level, items and buffs. */
   stats(h: Hero) {
     const b = BASE[h.role], s = h.def0.baseStats, sum = s.power + s.speed + s.defense, p = s.power / sum * 3 - 1, sp = s.speed / sum * 3 - 1, d = s.defense / sum * 3 - 1, l = h.lvl - 1, k = h.tune, old = h.max; let atk = 0, pow = 0, hp = 0, def = 0, as = 0, ms = 0; h.crit = h.clan === 'Banditini' ? .1 : 0; h.cdr = h.clan === 'Drinkellini' ? .1 : 0; h.ls = 0; h.pen = 0; h.hpr = 0; h.rules.clear(); const g = TL.gains(h, this.night); h.size = 1 + g.size; h.r = .8 * (1 + g.size * .5); h.cdr += g.cdr; h.ls += g.ls; as += g.as; ms += g.ms; pow += g.pow; def += g.def; atk += TL.flat(h);
@@ -190,7 +190,7 @@ export class World {
   /** How far a hero sees now */
   sight() { return (15 - this.night * 4.5) * (this.lights > 0 ? .68 : 1); }
   private vision() {
-    const br = this.sight(); for (const u of this.units) { if (!u.alive) continue; u.bush = u.kind === 'hero' || u.kind === 'minion' ? BUSHES.findIndex(b => hyp(u.x - b[0], u.z - b[1]) < b[2]) : -1; }
+    const br = this.sight(); for (const u of this.units) { if (!u.alive) continue; u.bush = u.kind === 'hero' || u.kind === 'minion' ? grassAt(u.x, u.z) : -1; }
     for (const u of this.units) { if (u.kind === 'tower' || u.kind === 'core' || !u.alive) continue; for (const tm of [0, 1]) { if (u.team === tm) { u.seen[tm] = true; continue; } let s = false; for (const v of this.units) { if (v.team !== tm || !v.alive) continue; const d = dist(u, v), vr = v.kind === 'hero' ? br : v.kind === 'minion' ? br * .6 : v.kind === 'pet' ? v.sub === 'ward' ? 9 : 6 : 13; if (d > vr) continue; if (u.stealth > 0 && u.reveal <= 0 && !(v.kind === 'tower' && d < 6)) continue; if (u.bush >= 0 && u.reveal <= 0 && v.bush !== u.bush && d > 2.2) continue; s = true; break; } u.seen[tm] = s; } }
   }
   /** Damage of a skill right now: rank, level, items */
@@ -319,7 +319,7 @@ export class World {
     if ((u.tgt || u.act) && beast(this, u)) return; if (u.tgt) { if (!this.combat(u, u.tgt)) this.toward(u, u.tgt.x, u.tgt.z, u.tgt.r); } else if (hd > .6) { this.toward(u, u.home[0], u.home[1]); u.hp = Math.min(u.max, u.hp + u.max * .12 * TICK); } else if (u.combat <= 0) u.hp = Math.min(u.max, u.hp + u.max * .1 * TICK);
   }
   update() {
-    if (this.over >= 0) return; this.enter(); this.tick++; this.t += TICK; this.night = Math.max(nightAt(this.t), this.dark > 0 ? Math.min(1, this.dark) : 0); if (this.dark > 0) this.dark -= TICK; const turned = mazeTick(this.t); this.maze = phaseAt(this.t); if (turned) { this.lay(); this.ev.push({ t: 'maze', phase: phaseAt(this.t) }); for (const u of this.units) if (u.alive && u.path.length) { u.path = findPath(u.x, u.z, u.gx, u.gz); u.pi = 0; } } this.spawns(); if (this.tick % 5 === 0) this.vision(); const n = this.units.length, flip = Math.imul(this.tick + this.salt, 0x9E3779B1) >>> 31;
+    if (this.over >= 0) return; this.enter(); this.tick++; this.t += TICK; this.night = Math.max(nightAt(this.t), this.dark > 0 ? Math.min(1, this.dark) : 0); if (this.dark > 0) this.dark -= TICK; this.spawns(); if (this.tick % 5 === 0) this.vision(); const n = this.units.length, flip = Math.imul(this.tick + this.salt, 0x9E3779B1) >>> 31;
     for (let q = 0; q < n; q++) {
       const u = this.units[flip ? n - 1 - q : q]; u.px = u.x; u.pz = u.z; u.moving = false; if (!u.alive) { if (u instanceof Hero) { this.hero(u); for (const o of u.mods) o.t -= TICK; } continue; }
       this.timers(u); if (!u.alive) continue; let sx = 0, sz = 0; if (u.pushT > 0) { u.pushT -= TICK; u.x += u.pvx * TICK; u.z += u.pvz * TICK; sx = u.x; sz = u.z; }

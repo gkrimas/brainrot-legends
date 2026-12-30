@@ -1,7 +1,7 @@
 // Draws what src/engine/toys.ts runs: belts, trampolines, burrows in the forest floor, the creatures of the dark and the eyes in the corners.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BELT, BELTS, PADS, WALLS, baseD, laneD, riverD, rng, wallUp } from './layout';
+import { BELT, BELTS, PADS, WALLS, baseD, laneD, riverD, rng, wallD } from './layout';
 import { H } from './terrain';
 import { sweep, tube } from './edges';
 import { COMMON, U, skin } from '../scene/shade';
@@ -26,7 +26,7 @@ function chevrons(red: boolean) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
 }
 export class Fun {
-  group = new T.Group(); private tex: T.Texture[] = []; private pads: { skinM: T.Object3D; hit: number }[] = []; private mon: { g: T.Group; body: T.Mesh; face: T.Mesh; mat: T.MeshStandardMaterial; fm: T.MeshBasicMaterial; k: number }[] = []; private eyes!: T.InstancedMesh; private spots: { x: number; y: number; z: number; r: number; s: number; k: number; blink: number; w: typeof WALLS[number] }[] = []; private hole!: T.ShaderMaterial;
+  group = new T.Group(); private tex: T.Texture[] = []; private pads: { skinM: T.Object3D; hit: number }[] = []; private mon: { g: T.Group; body: T.Mesh; face: T.Mesh; mat: T.MeshStandardMaterial; fm: T.MeshBasicMaterial; k: number }[] = []; private eyes!: T.InstancedMesh; private spots: { x: number; y: number; z: number; r: number; s: number; k: number; blink: number }[] = []; private hole!: T.ShaderMaterial;
   constructor() { this.belts(); this.tramps(); this.holes(); this.creatures(); this.corners(); }
   private belts() {
     for (const red of [false, true]) {
@@ -68,7 +68,7 @@ void main(){ float a=atan(vP.y,vP.x),r=length(vP),seed=vC.x*1.7+vC.z; float edge
   }
   /** Faces that watch from the dark corners of the forest and shut when someone comes near */
   private corners() {
-    const R = rng(8); for (const w of WALLS) { if (w.x < w.z || w.mask !== 7 && R() < .5) continue; const v = w.x === w.x2, s = R() < .5 ? -1 : 1, k = .2 + R() * .6, x = w.x + (w.x2 - w.x) * k + (v ? s * .75 : 0), z = w.z + (w.z2 - w.z) * k + (v ? 0 : .75); if (riverD(x, z) < 5.5 || laneD(x, z) < 5 || baseD(x, z) < 14) continue; this.spots.push({ x, y: H(x, z) + .9 + R() * 1.1, z, r: v ? s * .9 : 0, s: .55 + R() * .35, k: 0, blink: R() * 9, w }); }
+    const R = rng(8); for (const w of WALLS) { if (w.x < w.z) continue; for (const k of [.15, .8]) { const x = w.x + (w.x2 - w.x) * k + (R() - .5), z0 = w.z + (w.z2 - w.z) * k; let z = z0; while (wallD(x, z) < .12) z += .1; if (z - z0 > 6 || riverD(x, z) < 5.5 || laneD(x, z) < 4.6 || baseD(x, z) < 14) continue; this.spots.push({ x, y: H(x, z) + 1 + R() * .8, z, r: 0, s: .55 + R() * .35, k: 0, blink: R() * 9 }); } }
     this.eyes = new T.InstancedMesh(grin(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), this.spots.length); this.eyes.frustumCulled = false; this.eyes.count = 0; this.group.add(this.eyes);
   }
   /** A pad was used just now */
@@ -76,6 +76,6 @@ void main(){ float a=atan(vP.y,vP.x),r=length(vP),seed=vC.x*1.7+vC.z; float edge
   update(w: World | null, a: number, t: number, dt: number, me: { x: number; z: number } | null, sight: number) {
     this.tex.forEach(q => { q.offset.y = -((w ? w.t : t) * BELT / TILE) % 1; }); this.pads.forEach((p, i) => { p.hit += dt; if (PADS[i].clip) return; const q = Math.exp(-p.hit * 4) * Math.cos(p.hit * 26); p.skinM.scale.y = 1 + q * 4.5; p.skinM.position.y = .26 + q * -.22; });
     w?.ghosts.forEach((g, i) => { const m = this.mon[i], see = !!g.to && !!me && Math.hypot(me.x - g.x, me.z - g.z) < sight + 3; m.k += ((see ? 1 : 0) - m.k) * Math.min(1, dt * (see ? 3 : 9)); m.g.visible = m.k > .03; if (!m.g.visible) return; if (g.to) { const x = g.px + (g.x - g.px) * a, z = g.pz + (g.z - g.pz) * a, j = !g.still && Math.random() < dt * 9 ? .35 : 0; m.g.position.set(x + (Math.random() - .5) * j, H(x, z) + (g.still ? 0 : Math.abs(Math.sin(t * 7)) * .12), z + (Math.random() - .5) * j); m.g.rotation.set(g.still ? 0 : .12, g.dir, g.still ? Math.sin(t * 31) * .012 : Math.sin(t * 7) * .09); m.face.scale.y = (i ? .95 : .8) * (g.still ? 1 - Math.min(1, g.gaze / 2.4) * .5 : 1.1); } m.g.scale.setScalar(1.42); m.mat.opacity = m.fm.opacity = m.k; });
-    let n = 0; const O = new T.Object3D(), night = w ? Math.max(w.night, w.lights > 0 ? 1 : 0) : 0; for (const s of this.spots) { const d = me ? Math.hypot(me.x - s.x, me.z - s.z) : 99, on = night > .5 && d > 6.5 && d < 20 && wallUp(s.w, w!.t) > .95 && (t + s.blink) % 11 < 7.5 && (t * 1.3 + s.blink) % 4 > .16; s.k += ((on ? 1 : 0) - s.k) * Math.min(1, dt * (on ? 1.6 : 16)); if (s.k < .03) continue; O.position.set(s.x, s.y, s.z); O.rotation.set(-.5, s.r, 0); O.scale.set(s.s, s.s * s.k, s.s); O.updateMatrix(); this.eyes.setMatrixAt(n++, O.matrix); } this.eyes.count = n; if (n) this.eyes.instanceMatrix.needsUpdate = true;
+    let n = 0; const O = new T.Object3D(), night = w ? Math.max(w.night, w.lights > 0 ? 1 : 0) : 0; for (const s of this.spots) { const d = me ? Math.hypot(me.x - s.x, me.z - s.z) : 99, on = night > .5 && d > 6.5 && d < 20 && (t + s.blink) % 11 < 7.5 && (t * 1.3 + s.blink) % 4 > .16; s.k += ((on ? 1 : 0) - s.k) * Math.min(1, dt * (on ? 1.6 : 16)); if (s.k < .03) continue; O.position.set(s.x, s.y, s.z); O.rotation.set(-.5, s.r, 0); O.scale.set(s.s, s.s * s.k, s.s); O.updateMatrix(); this.eyes.setMatrixAt(n++, O.matrix); } this.eyes.count = n; if (n) this.eyes.instanceMatrix.needsUpdate = true;
   }
 }

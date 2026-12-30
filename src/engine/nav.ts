@@ -1,22 +1,20 @@
-// Walking: collision with scenery and maze walls, and A* path finding. The maze has three layouts, each with its own grid.
-import { M, PROPS, THICK, WALLS, hyp, phaseAt, seg } from '../map/layout';
-const N = M * 2, grids = [0, 1, 2].map(() => new Uint8Array(N * N)), BOUND = 56.5, buckets: number[][] = Array.from({ length: N * N }, () => []);
-PROPS.forEach((p, i) => { for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) { const cx = Math.floor(p.x + M) + x, cz = Math.floor(p.z + M) + z; if (cx < 0 || cz < 0 || cx >= N || cz >= N) continue; buckets[cz * N + cx].push(i); if (hyp(cx + .5 - M - p.x, cz + .5 - M - p.z) < p.r + .75) for (const g of grids) g[cz * N + cx] = 1; } });
-for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (Math.max(Math.abs(x + .5 - M), Math.abs(z + .5 - M)) > BOUND) for (const g of grids) g[z * N + x] = 1;
+// Walking: collision with scenery and jungle walls, and A* path finding.
+import { M, PROPS, WALLS, hyp, seg } from '../map/layout';
+const N = M * 2, solid = new Uint8Array(N * N), BOUND = 56.5, buckets: number[][] = Array.from({ length: N * N }, () => []);
+PROPS.forEach((p, i) => { for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) { const cx = Math.floor(p.x + M) + x, cz = Math.floor(p.z + M) + z; if (cx < 0 || cz < 0 || cx >= N || cz >= N) continue; buckets[cz * N + cx].push(i); if (hyp(cx + .5 - M - p.x, cz + .5 - M - p.z) < p.r + .75) solid[cz * N + cx] = 1; } });
+for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (Math.max(Math.abs(x + .5 - M), Math.abs(z + .5 - M)) > BOUND) solid[z * N + x] = 1;
 const near: number[][] = Array.from({ length: N * N }, () => []);
-WALLS.forEach((w, i) => { for (let z = Math.floor(Math.min(w.z, w.z2) + M) - 2; z <= Math.max(w.z, w.z2) + M + 2; z++) for (let x = Math.floor(Math.min(w.x, w.x2) + M) - 2; x <= Math.max(w.x, w.x2) + M + 2; x++) { if (x < 0 || z < 0 || x >= N || z >= N) continue; near[z * N + x].push(i); if (seg(x + .5 - M, z + .5 - M, [w.x, w.z], [w.x2, w.z2]) < THICK + .75) grids.forEach((g, f) => { if (w.mask >> f & 1) g[z * N + x] = 1; }); } });
-let phase = 0, blocked: Uint8Array = grids[0];
-/** Where nobody can walk in this layout of the maze, with the buildings still standing */
-export function ground(p: number, solids: { x: number; z: number; r: number }[]): Uint8Array { const o = grids[p].slice(); for (const b of solids) { const m = b.r + .85, k = Math.ceil(m); for (let z = -k; z <= k; z++) for (let x = -k; x <= k; x++) { const cx = Math.floor(b.x + M) + x, cz = Math.floor(b.z + M) + z; if (cx >= 0 && cz >= 0 && cx < N && cz < N && hyp(cx + .5 - M - b.x, cz + .5 - M - b.z) < m) o[cz * N + cx] = 1; } } return o; }
-/** Follows the match clock. True when the maze has just changed */
-export function mazeTick(t: number): boolean { const p = phaseAt(t); if (p === phase) return false; phase = p; return t > .1; }
-export function setMaze(p: number, g: Uint8Array) { phase = p; blocked = g; }
+WALLS.forEach((w, i) => { const m = Math.ceil(w.r) + 2; for (let z = Math.floor(Math.min(w.z, w.z2) + M) - m; z <= Math.max(w.z, w.z2) + M + m; z++) for (let x = Math.floor(Math.min(w.x, w.x2) + M) - m; x <= Math.max(w.x, w.x2) + M + m; x++) { if (x < 0 || z < 0 || x >= N || z >= N) continue; near[z * N + x].push(i); if (seg(x + .5 - M, z + .5 - M, [w.x, w.z], [w.x2, w.z2]) < w.r + .75) solid[z * N + x] = 1; } });
+let blocked: Uint8Array = solid;
+/** Where nobody can walk, with the buildings still standing */
+export function ground(solids: { x: number; z: number; r: number }[]): Uint8Array { const o = solid.slice(); for (const b of solids) { const m = b.r + .85, k = Math.ceil(m); for (let z = -k; z <= k; z++) for (let x = -k; x <= k; x++) { const cx = Math.floor(b.x + M) + x, cz = Math.floor(b.z + M) + z; if (cx >= 0 && cz >= 0 && cx < N && cz < N && hyp(cx + .5 - M - b.x, cz + .5 - M - b.z) < m) o[cz * N + cx] = 1; } } return o; }
+export function setGround(g: Uint8Array) { blocked = g; }
 const cell = (x: number, z: number) => Math.max(0, Math.min(N - 1, Math.floor(z + M))) * N + Math.max(0, Math.min(N - 1, Math.floor(x + M)));
-/** Pushes a body out of trees, rocks and the map border. */
+/** Pushes a body out of walls, scenery and the map border. */
 export function collide(u: { x: number; z: number }, r = .5) {
   u.x = Math.max(-BOUND, Math.min(BOUND, u.x)); u.z = Math.max(-BOUND, Math.min(BOUND, u.z));
   for (const i of buckets[cell(u.x, u.z)]) { const p = PROPS[i], dx = u.x - p.x, dz = u.z - p.z, d = hyp(dx, dz), m = p.r + r; if (d < m) { const k = d > .001 ? (m - d) / d : 1; u.x += dx * k; u.z += dz * k; } }
-  for (const i of near[cell(u.x, u.z)]) { const w = WALLS[i]; if (!(w.mask >> phase & 1)) continue; const cx = Math.max(Math.min(w.x, w.x2), Math.min(Math.max(w.x, w.x2), u.x)), cz = Math.max(Math.min(w.z, w.z2), Math.min(Math.max(w.z, w.z2), u.z)), dx = u.x - cx, dz = u.z - cz, d = hyp(dx, dz), m = THICK + r; if (d < m) { if (d > .001) { u.x += dx * (m - d) / d; u.z += dz * (m - d) / d; } else if (w.x === w.x2) u.x += u.x > u.z ? -m : m; else u.z += u.x > u.z ? m : -m; } }
+  for (const i of near[cell(u.x, u.z)]) { const w = WALLS[i], ex = w.x2 - w.x, ez = w.z2 - w.z, k = Math.max(0, Math.min(1, ((u.x - w.x) * ex + (u.z - w.z) * ez) / (ex * ex + ez * ez))), dx = u.x - w.x - ex * k, dz = u.z - w.z - ez * k, d = hyp(dx, dz), m = w.r + r; if (d < m) { if (d > .001) { u.x += dx * (m - d) / d; u.z += dz * (m - d) / d; } else { const l = hyp(ex, ez); u.x -= ez / l * m; u.z += ex / l * m; } } }
 }
 /** After a leap or blink: nearest spot where a body fits */
 export function openAt(u: { x: number; z: number }) { u.x = Math.max(-BOUND, Math.min(BOUND, u.x)); u.z = Math.max(-BOUND, Math.min(BOUND, u.z)); const c = cell(u.x, u.z); if (blocked[c]) { const o = openCell(c); if (o !== c) { u.x = o % N + .5 - M; u.z = (o / N | 0) + .5 - M; } } collide(u, .55); }

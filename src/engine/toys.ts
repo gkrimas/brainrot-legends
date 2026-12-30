@@ -3,6 +3,7 @@
 import { sin, cos, atan2 } from './dmath';
 import { BELT, BELTS, PADR, PADS, baseD, hyp, laneD, onBelt, riverD } from '../map/layout';
 import type { OpOf } from './cast';
+import { clear } from './nav';
 import { Hero, Unit, type World } from './world';
 const TICK = 1 / 30, HOP = .9;
 export const DARK = 12, FLICKER = 2.5, READY = 1.1, GRASS = .16, STARE = 2.4;
@@ -40,7 +41,7 @@ function ghost(w: World, g: Ghost) {
 export function strikeOut(w: World, h: Hero, t: Unit): number { if (h.amb <= 0 || t.kind !== 'hero' || t.team === h.team) return 1; h.amb = h.ambT = 0; h.ambCd = 9; t.slowV = Math.max(t.slowT > 0 ? t.slowV : 0, .3); t.slowT = Math.max(t.slowT, 1.1); w.ev.push({ t: 'toy', k: 'ambush', id: t.id, x: t.x, z: t.z, by: h.id }); return 1 + GRASS; }
 /** Bots: a belt or a jump on the way, when it clearly saves time */
 export function route(h: Hero, x: number, z: number): [number, number] {
-  h.via = -1; const d = hyp(x - h.x, z - h.z); if (d < 11 || h.dash) return [x, z]; const v = 5.2; let best = d / v - .7, to: [number, number] = [x, z];
+  h.via = -1; const d = hyp(x - h.x, z - h.z); if (d < 11 || h.dash) return [x, z]; const v = 5.2; let best = d / v * (clear(h.x, h.z, x, z) ? 1 : 1.3) - .7, to: [number, number] = [x, z];
   BELTS.forEach(b => { const k = onBelt(b, h.x, h.z), in0 = k >= 0, t = (in0 ? 0 : hyp(b.x - h.x, b.z - h.z)) / v + b.len * (in0 ? 1 - k : 1) / (v + BELT) + hyp(x - b.x2, z - b.z2) / v; if (t < best && !(in0 && k > .93)) { best = t; h.via = -1; to = in0 || hyp(b.x - h.x, b.z - h.z) < 1.6 ? [b.x2, b.z2] : [b.x + b.dx, b.z + b.dz]; } });
   if (h.hopCd <= 0) PADS.forEach((p, i) => { const t = hyp(p.x - h.x, p.z - h.z) / v + HOP + .3 + hyp(x - p.x2, z - p.z2) / v; if (t < best) { best = t; h.via = i; to = [p.x, p.z]; } });
   return to;

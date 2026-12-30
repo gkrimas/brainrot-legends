@@ -3,11 +3,11 @@ import { makeBots, thinkAll } from '../src/ai/laneBots';
 import { World, Hero, type Unit } from '../src/engine/world';
 import { ROSTER } from '../src/data/roster50';
 import { clear } from '../src/engine/nav';
-import { PROPS, THICK, WALLS, hyp, phaseAt } from '../src/map/layout';
+import { PROPS, hyp, wallD } from '../src/map/layout';
 const roles = ['EXP', 'Mid', 'Gold', 'Selva', 'Roamer'] as const, n = +(process.argv[2] ?? 12), s0 = +(process.argv[3] ?? 1), show = process.argv[4], tot: Record<string, { s: number; n: number; long: number; alive: number; dither: number }> = {}, why: Record<string, number> = {};
 /** What is in front of it */
 function front(w: World, u: Unit) {
-  const x = u.x + Math.sin(u.dir) * .5, z = u.z + Math.cos(u.dir) * .5; if (Math.max(Math.abs(x), Math.abs(z)) > 56.4) return 'border'; if (w.walls.length && w.walls.some((q: any) => hyp((q.x ?? 0) - x, (q.z ?? 0) - z) < 6)) return 'spellwall'; if (PROPS.some(p => hyp(p.x - x, p.z - z) < p.r + .6)) return 'prop'; if (WALLS.some(q => q.mask >> phaseAt(w.t) & 1 && hyp(x - Math.max(Math.min(q.x, q.x2), Math.min(Math.max(q.x, q.x2), x)), z - Math.max(Math.min(q.z, q.z2), Math.min(Math.max(q.z, q.z2), z))) < THICK + .6)) return 'maze';
+  const x = u.x + Math.sin(u.dir) * .5, z = u.z + Math.cos(u.dir) * .5; if (Math.max(Math.abs(x), Math.abs(z)) > 56.4) return 'border'; if (w.walls.length && w.walls.some((q: any) => hyp((q.x ?? 0) - x, (q.z ?? 0) - z) < 6)) return 'spellwall'; if (PROPS.some(p => hyp(p.x - x, p.z - z) < p.r + .6)) return 'prop'; if (wallD(x, z) < .6) return 'wall';
   const t = w.towers.concat(w.cores).find(b => b.alive && hyp(b.x - x, b.z - z) < b.r + 1.1); if (t) return t.kind; const o = w.units.find(o => o !== u && o.alive && o.kind !== 'tower' && hyp(o.x - x, o.z - z) < o.r + u.r); return o ? 'body ' + o.kind : '?';
 }
 const run = new Map<Unit, { on: number; x: number[]; z: number[]; di: number }>();
