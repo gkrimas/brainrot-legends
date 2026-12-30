@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { H } from '../map/terrain';
 import { M } from '../map/layout';
+import { inWall } from '../engine/sight';
 import { FN, U, fogData, fogTex } from './shade';
 export type Quality = 'low' | 'mid' | 'high';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
@@ -40,11 +41,15 @@ export class Stage {
   project(x: number, y: number, z: number, out = P) { out.set(x, y, z).project(this.cam); out.x = (out.x * .5 + .5) * this.w; out.y = (.5 - out.y * .5) * this.h; return out; }
   view(x: number, z: number) { this.focus.set(Math.max(-M + 3, Math.min(M - 3, x)), 0, Math.max(-M + 3, Math.min(M - 1, z))); }
 }
-const DUSK = new T.Color('#ff9a58'), D = new V(), RD = new T.Color('#ffe6bd'), RN = new T.Color('#8fb4ff'), N2 = new T.Vector2(), P = new V();
-/** Fog of war, painted on a small grid and eased over time */
-const want = new Float32Array(FN * FN), cur = new Float32Array(FN * FN);
-export function fogOfWar(eyes: { x: number; z: number; r: number }[], dt: number, all = false) {
-  if (all) want.fill(1); else { want.fill(0); for (const e of eyes) { const r = e.r + 1, x0 = Math.max(0, Math.floor(e.x + 64 - r)), x1 = Math.min(FN - 1, Math.ceil(e.x + 64 + r)), z0 = Math.max(0, Math.floor(e.z + 64 - r)), z1 = Math.min(FN - 1, Math.ceil(e.z + 64 + r)); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 64 - e.x, j + .5 - 64 - e.z), v = Math.max(0, Math.min(1, (e.r + .8 - d) / 2.4)), k = j * FN + i; if (v > want[k]) want[k] = v; } } }
+const TAU = Math.PI * 2, DUSK = new T.Color('#ff9a58'), D = new V(), RD = new T.Color('#ffe6bd'), RN = new T.Color('#8fb4ff'), N2 = new T.Vector2(), P = new V();
+/** Fog of war, painted on a small grid and eased over time. Walls throw a shadow: every eye sends out rays that end on the far side of the first wall, so the wall itself stays lit */
+const want = new Float32Array(FN * FN), cur = new Float32Array(FN * FN), RAYS = 200, reach = new Float32Array(RAYS + 1);
+export function fogOfWar(eyes: { x: number; z: number; r: number; over: boolean }[], dt: number, all = false) {
+  if (all) want.fill(1); else { want.fill(0); for (const e of eyes) {
+    const r = e.r + 1, free = e.over || inWall(e.x, e.z), x0 = Math.max(0, Math.floor(e.x + 64 - r)), x1 = Math.min(FN - 1, Math.ceil(e.x + 64 + r)), z0 = Math.max(0, Math.floor(e.z + 64 - r)), z1 = Math.min(FN - 1, Math.ceil(e.z + 64 + r));
+    if (!free) { for (let k = 0; k < RAYS; k++) { const s = Math.sin(k / RAYS * TAU), c = Math.cos(k / RAYS * TAU); let d = .4, hit = false; for (; d < r; d += .4) if (inWall(e.x + s * d, e.z + c * d)) hit = true; else if (hit) break; reach[k] = d < r ? d : 99; } reach[RAYS] = reach[0]; }
+    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const dx = i + .5 - 64 - e.x, dz = j + .5 - 64 - e.z, d = Math.hypot(dx, dz), k = j * FN + i; let v = Math.max(0, Math.min(1, (e.r + .8 - d) / 2.4)); if (v <= want[k]) continue; if (!free && d > 1.5) { const q = (Math.atan2(dx, dz) / TAU + 1) % 1 * RAYS, n = Math.floor(q), a = Math.max(0, Math.min(1, reach[n] + .7 - d)), b = Math.max(0, Math.min(1, reach[n + 1] + .7 - d)); v *= a + (b - a) * (q - n); } if (v > want[k]) want[k] = v; }
+  } }
   const a = 1 - Math.exp(-dt * 5); for (let i = 0; i < cur.length; i++) { cur[i] += (want[i] - cur[i]) * a; fogData[i] = cur[i] * 255; } fogTex.needsUpdate = true;
 }
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';

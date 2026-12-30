@@ -11,6 +11,7 @@ import { ghosts, route, strikeOut, toys, type Ghost } from './toys';
 import { CAMPS, CORE, PATHS, PIT, SPAWN, TOWERS, grassAt, inRiver, rng, type CampKind, type P, hyp } from '../map/layout';
 import { Caster, has, might, sum, type Ctx, type Dash, type On, type Shot, type Tie, type Trap, type Wall, type Zone } from './cast';
 import { clear, collide, findPath, ground, setGround } from './nav';
+import { los } from './sight';
 import { PASSIVES, type Passive } from '../data/passives';
 import * as TL from './talent';
 import { beast, parry, watch, type Act, type Move } from './beasts';
@@ -48,7 +49,7 @@ export class Unit {
   beat = 0; id = uid++; dir = 0; px: number; pz: number; hp = 1; max = 1; atk = 50; mods: On[] = []; inv = 0; root = 0; mute = 0; fear = 0; charm = 0; sleep = 0; sleepAt = 0; hex = 0; air = 0; ccBy: Unit | null = null; weak = 0; weakT = 0; shred = 0; shredT = 0; cutT = 0; numbT = 0; dots: { v: number; t: number; src: Hero; item?: boolean; n?: number; tag?: string; /** takes exactly this much, whatever the defence */ pure?: boolean }[] = []; marks = new Map<string, { n: number; t: number }>(); hexed = 0; hexBy = -1; slam = 0; slamD = 0; slamBy: Hero | null = null; owner: Hero | null = null; ctx: Ctx | null = null; pet: Extract<Op, { k: 'pet' }> | null = null; life = 0; life0 = 1; look = ''; def = 0; range = 2; as = 1; ms = 0; r = .6; alive = true;
   cd = 0; wind = 0; tgt: Unit | null = null; stun = 0; slowT = 0; slowV = 0; shield = 0; shT = 0; stealth = 0; castT = 0;
   dash: Dash | null = null; /** jungle monsters: current move, time to the next, which one, and how long it stays open to extra damage */ act: Act | null = null; actCd = 2.2; actN = 0; openT = 0;
-  seen: [boolean, boolean] = [true, true]; bush = -1; reveal = 0; combat = 0; aggro = 0; lane = -1; tier = 0; wp = 0; sub = ''; locked = false; home: P = [0, 0]; hitBy = new Map<number, number>(); heat = 0; heatId = 0; pushT = 0; pvx = 0; pvz = 0; moving = false; path: number[] = []; pi = 0; gx = 1e9; gz = 1e9; repath = 0;
+  seen: [boolean, boolean] = [true, true]; bush = -1; reveal = 0; /** struck a hero a moment ago: walls do not hide it */ spot = 0; combat = 0; aggro = 0; lane = -1; tier = 0; wp = 0; sub = ''; locked = false; home: P = [0, 0]; hitBy = new Map<number, number>(); heat = 0; heatId = 0; pushT = 0; pvx = 0; pvz = 0; moving = false; path: number[] = []; pi = 0; gx = 1e9; gz = 1e9; repath = 0;
   /** walking: where the last step began, its direction and tick; how long nothing gives way; ticks left going round, and by which side */ wx = 0; wz = 0; wdx = 0; wdz = 0; wt = -9; jam = 0; round = 0; side = 1;
   constructor(public kind: Kind, public team: number, public x: number, public z: number) { this.px = x; this.pz = z; }
 }
@@ -128,7 +129,7 @@ export class World {
     const df = this.defOf(t) * (1 - (h?.pen ?? 0)); let n = pure ? given : raw * 100 / (100 + df) * Math.max(.25, tank); const dealt = Math.min(n, t.hp + t.shield); if (t.shield > 0) { const a = Math.min(t.shield, n); t.shield -= a; n -= a; } t.hp -= n; if (!quietly && t.sleep > 0 && this.t > t.sleepAt) t.sleep = 0;
     if (h && t.kind === 'hero' && t.alive && t.hp > 0 && t.hp < t.max * .06 && h.rules.has('end')) t.hp = 0;
     if (src) {
-      if (!quietly) { src.combat = 4; src.reveal = 1.4; if (src.stealth > 0) src.stealth = 0; } if (h) { h.combat = 4; if (t.kind === 'hero') { h.dmgDone += dealt; h.aggro = 2.5; t.hitBy.set(h.id, this.t); if (skill) h.skillDmg += dealt; } else if (building) h.turretDmg += dealt; else t.hitBy.set(h.id, this.t); const ls = h.ls + sum(h, 'steal'); if (ls && !building && !quietly) this.heal(h, dealt * ls * (skill ? .4 : 1), false); }
+      if (!quietly) { src.combat = 4; src.reveal = 1.4; if (t.kind === 'hero') src.spot = 1.4; if (src.stealth > 0) src.stealth = 0; } if (h) { h.combat = 4; if (t.kind === 'hero') { h.dmgDone += dealt; h.aggro = 2.5; t.hitBy.set(h.id, this.t); if (skill) h.skillDmg += dealt; } else if (building) h.turretDmg += dealt; else t.hitBy.set(h.id, this.t); const ls = h.ls + sum(h, 'steal'); if (ls && !building && !quietly) this.heal(h, dealt * ls * (skill ? .4 : 1), false); }
       this.ev.push({ t: 'hit', id: t.id, src: src.id, x: t.x, z: t.z, n: Math.round(dealt), crit, skill });
     }
     if (!quietly && src && src !== t && src.kind !== 'tower' && src.kind !== 'core' && src.alive) { const rf = sum(t, 'reflect'); if (rf) this.hurt(t, src, dealt * rf, true, false, true); if (!skill && t instanceof Hero && t.rules.has('thorns') && src.kind === 'hero') { this.hurt(t, src, 18 + this.defOf(t) * .18, true, false, true); src.cutT = 3; } }
@@ -189,9 +190,14 @@ export class World {
   }
   /** How far a hero sees now */
   sight() { return (15 - this.night * 4.5) * (this.lights > 0 ? .68 : 1); }
+  /** How far a unit sees, and whether it looks over the walls: only towers and data centres are tall enough */
+  eye(u: Unit, br = this.sight()) { return u.kind === 'hero' ? br : u.kind === 'minion' ? br * .6 : u.kind === 'pet' ? u.sub === 'ward' ? 9 : 6 : 13; }
+  tall(u: Unit) { return u.kind === 'tower' || u.kind === 'core'; }
+  /** Would a team see something `r` wide at this point? For effects on the ground, which hide nobody */
+  view(team: number, x: number, z: number, r = 0) { const br = this.sight(); return this.units.some(u => { if (u.team !== team || !u.alive) return false; const d = hyp(u.x - x, u.z - z); return d < r + 2 || d < this.eye(u, br) + r && (this.tall(u) || los(u.x, u.z, x, z)); }); }
   private vision() {
     const br = this.sight(); for (const u of this.units) { if (!u.alive) continue; u.bush = u.kind === 'hero' || u.kind === 'minion' ? grassAt(u.x, u.z) : -1; }
-    for (const u of this.units) { if (u.kind === 'tower' || u.kind === 'core' || !u.alive) continue; for (const tm of [0, 1]) { if (u.team === tm) { u.seen[tm] = true; continue; } let s = false; for (const v of this.units) { if (v.team !== tm || !v.alive) continue; const d = dist(u, v), vr = v.kind === 'hero' ? br : v.kind === 'minion' ? br * .6 : v.kind === 'pet' ? v.sub === 'ward' ? 9 : 6 : 13; if (d > vr) continue; if (u.stealth > 0 && u.reveal <= 0 && !(v.kind === 'tower' && d < 6)) continue; if (u.bush >= 0 && u.reveal <= 0 && v.bush !== u.bush && d > 2.2) continue; s = true; break; } u.seen[tm] = s; } }
+    for (const u of this.units) { if (u.kind === 'tower' || u.kind === 'core' || !u.alive) continue; for (const tm of [0, 1]) { if (u.team === tm) { u.seen[tm] = true; continue; } let s = false; for (const v of this.units) { if (v.team !== tm || !v.alive) continue; const d = dist(u, v), vr = this.eye(v, br); if (d > vr) continue; if (u.stealth > 0 && u.reveal <= 0 && !(v.kind === 'tower' && d < 6)) continue; if (u.bush >= 0 && u.reveal <= 0 && v.bush !== u.bush && d > 2.2) continue; if (u.spot <= 0 && !this.tall(v) && !los(u.x, u.z, v.x, v.z)) continue; s = true; break; } u.seen[tm] = s; } }
   }
   /** Damage of a skill right now: rank, level, items */
   scale(h: Hero, sk: Skill, rank = 1) { const r = Math.max(1, rank) - 1, c = grown(sk, rank).curve; if (!sk.dmg) return 0; const [ra, rp, rl] = rate(h.def0.id, Math.max(0, h.def0.kit.findIndex(k => k.name === sk.name))), bonus = Math.max(0, h.atk - 50) * ra + h.ap * rp + Math.max(0, h.max - 1100) * rl; return sk.ult ? sk.dmg * ((c === 'd' ? .62 + .24 * r : c === 'h' ? .74 + .12 * r : .86) + h.lvl * .01) + bonus * 1.92 * sk.dmg / 650 : sk.dmg * ((c === 'd' ? .6 + .2 * r : c === 'h' ? .7 + .11 * r : .82) + h.lvl * .014) + bonus * sk.dmg / 260; }
@@ -297,7 +303,7 @@ export class World {
     if ((this.out(h) || h.castT > 0) && !has(h, 'free')) { h.wind = 0; return; } if (this.out(h)) { h.wind = 0; return; } if (h.wind > 0) { this.combat(h, h.tgt); return; }
     if (h.mx || h.mz) { h.recall = 0; this.halt(h); h.wish = null; const t = h.hold ? this.pick(h) : null; if (t && h.cd <= 0) { this.combat(h, t); return; } this.step(h, h.mx, h.mz); return; }
     if (h.recall > 0) { h.recall -= TICK; if (h.recall <= 0) { this.place(h); this.halt(h); this.ev.push({ t: 'spell', id: h.id, s: 'recall', x: h.x, z: h.z, x2: h.x, z2: h.z }); } return; }
-    let t = h.wish; if (t && (!t.alive || t.locked || t.inv > 0 || !this.canSee(h.team, t))) t = h.wish = null; if (!t && h.atkMove) { const q = this.pick(h, this.reach(h) + 2.5); if (q) { if (this.inRange(h, q)) { this.combat(h, q); return; } this.toward(h, q.x, q.z, q.r); return; } if (!h.path.length) h.atkMove = false; } if (!t && h.hold) { t = this.pick(h) ?? this.pick(h, this.reach(h) + 4); if (t && !this.inRange(h, t)) { this.toward(h, t.x, t.z, t.r); return; } }
+    let t = h.wish; if (t && h.chase && t.alive && !t.locked && t.inv <= 0 && !this.canSee(h.team, t)) { this.moveTo(h, t.x, t.z); /* gone behind a wall: on to where it was last seen */ t = h.wish = null; } if (t && (!t.alive || t.locked || t.inv > 0 || !this.canSee(h.team, t))) t = h.wish = null; if (!t && h.atkMove) { const q = this.pick(h, this.reach(h) + 2.5); if (q) { if (this.inRange(h, q)) { this.combat(h, q); return; } this.toward(h, q.x, q.z, q.r); return; } if (!h.path.length) h.atkMove = false; } if (!t && h.hold) { t = this.pick(h) ?? this.pick(h, this.reach(h) + 4); if (t && !this.inRange(h, t)) { this.toward(h, t.x, t.z, t.r); return; } }
     if (t) { if (this.inRange(h, t)) { if (h.chase && h.path.length) this.halt(h); if (h.cd <= 0 || !h.path.length) { this.combat(h, t); return; } } else if (h.chase) { this.moveTo(h, t.x, t.z); this.follow(h); return; } } this.follow(h);
   }
   private petAI(u: Unit) {
@@ -341,7 +347,7 @@ export class World {
     for (let i = 0; i < c; i++) { l[i].x = SX[i]; l[i].z = SZ[i]; }
   }
   private timers(u: Unit) {
-    if (u.cd > 0) u.cd -= TICK; if (u.openT > 0) u.openT -= TICK; if (u.combat > 0) u.combat -= TICK; if (u.reveal > 0) u.reveal -= TICK; if (u.aggro > 0) u.aggro -= TICK; if (u.slowT > 0) u.slowT -= TICK; if (u.stealth > 0) u.stealth -= TICK; if (u.castT > 0) u.castT -= TICK; if (u.inv > 0) u.inv -= TICK; if (u.stun > 0) u.stun -= TICK; if (u.air > 0) u.air -= TICK; if (u.root > 0) u.root -= TICK; if (u.mute > 0) u.mute -= TICK; if (u.fear > 0) u.fear -= TICK; if (u.charm > 0) u.charm -= TICK; if (u.sleep > 0) u.sleep -= TICK; if (u.hex > 0) u.hex -= TICK; if (u.weakT > 0) u.weakT -= TICK; if (u.shredT > 0) u.shredT -= TICK; if (u.cutT > 0) u.cutT -= TICK; if (u.numbT > 0) u.numbT -= TICK; if (u.shT > 0 && (u.shT -= TICK) <= 0) u.shield = 0;
+    if (u.cd > 0) u.cd -= TICK; if (u.openT > 0) u.openT -= TICK; if (u.combat > 0) u.combat -= TICK; if (u.reveal > 0) u.reveal -= TICK; if (u.spot > 0) u.spot -= TICK; if (u.aggro > 0) u.aggro -= TICK; if (u.slowT > 0) u.slowT -= TICK; if (u.stealth > 0) u.stealth -= TICK; if (u.castT > 0) u.castT -= TICK; if (u.inv > 0) u.inv -= TICK; if (u.stun > 0) u.stun -= TICK; if (u.air > 0) u.air -= TICK; if (u.root > 0) u.root -= TICK; if (u.mute > 0) u.mute -= TICK; if (u.fear > 0) u.fear -= TICK; if (u.charm > 0) u.charm -= TICK; if (u.sleep > 0) u.sleep -= TICK; if (u.hex > 0) u.hex -= TICK; if (u.weakT > 0) u.weakT -= TICK; if (u.shredT > 0) u.shredT -= TICK; if (u.cutT > 0) u.cutT -= TICK; if (u.numbT > 0) u.numbT -= TICK; if (u.shT > 0 && (u.shT -= TICK) <= 0) u.shield = 0;
     for (let i = u.mods.length - 1; i >= 0; i--) { const o = u.mods[i]; o.t -= TICK; if (o.t <= 0 || (o.m.end && o.sh && u.shield <= 0)) { u.mods.splice(i, 1); if (o.m.end && o.c) this.sim.run(o.m.end, { ...o.c, bx: undefined, bz: undefined, h: u as Hero }); } }
     if (u.dots.length) { for (const d of u.dots) d.t -= TICK; if ((this.tick + u.id) % 15 === 0) { for (const d of [...u.dots]) if (u.alive) this.hurt(d.src, u, d.v * .5, true, false, true, d.pure); } u.dots = u.dots.filter(d => d.t > 0); }
   }

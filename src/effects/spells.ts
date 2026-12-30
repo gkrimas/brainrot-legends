@@ -99,9 +99,9 @@ export class Spells {
   }
   /** Projectiles, areas, walls, traps, ties and pets, straight from the simulation */
   world(w: World, a: number, dt: number, me: number, foeC: string) {
-    const t = w.t + a / 30, { th, d: D, p: P } = this, eyes = w.units.filter(u => u.team === me && u.alive), sees = (x: number, z: number) => { for (const u of eyes) { const dx = u.x - x, dz = u.z - z; if (dx * dx + dz * dz < 190) return true; } return false; };
+    const t = w.t + a / 30, { th, d: D, p: P } = this, sees = (x: number, z: number, r = 0) => w.view(me, x, z, r);
     for (const s of w.shots) this.shot(s, a, dt, t, me, sees); if (this.y.size > 300) this.y.clear();
-    for (const z of w.zones) if (z.src.team === me || sees(z.x, z.z)) this.zone(z, t, dt, me, foeC, a);
+    for (const z of w.zones) if (z.src.team === me || sees(z.x, z.z, z.r)) this.zone(z, t, dt, me, foeC, a);
     for (const q of w.walls) if (q.team === me || sees((q.x + q.x2) / 2, (q.z + q.z2) / 2)) this.wall(q, t);
     for (const q of w.traps) { if (q.team !== me && !sees(q.x, q.z)) continue; const y = H(q.x, q.z), k = Math.min(1, (q.t0 - q.t) * 4) * Math.min(1, q.t * 3), s = (q.op.size ?? 1) * over(k), own = q.team === me; th.put(q.op.look, q.x, y + th.foot(q.op.look) * s + (q.op.ally ? .15 + sin(t * 3 + q.id) * .1 : 0), q.z, s, q.id + (q.op.ally ? t : 0)); if (q.r > 0) D.put(6, q.x, q.z, q.r, q.r, 0, q.op.ally ? '#7dff8a' : own ? '#4ac8ff' : foeC, .55); }
     for (const q of w.ties) { const h = q.c.h; if (h.team !== me && !sees(q.to.x, q.to.z)) continue; const [c] = TINT(q.op.look), y = H(h.x, h.z) + 1.3, y2 = H(q.to.x, q.to.z) + 1.3; this.rays.put(h.x, y, h.z, q.to.x, y2, q.to.z, .7 + sin(t * 18) * .15, c, .9); for (let i = 0; i < 4; i++) { const k = (i / 4 + t * .9) % 1; th.put(q.op.look, q.to.x + (h.x - q.to.x) * k, y2 + (y - y2) * k + sin(k * PI) * .4, q.to.z + (h.z - q.to.z) * k, .5, t * 5 + i); } }
