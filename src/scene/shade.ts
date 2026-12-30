@@ -8,12 +8,12 @@ export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uFog: { value: fog
 export const COMMON = /* glsl */`uniform float uTime,uNight,uFogOn,uGlow; uniform sampler2D uFog; uniform vec4 uHero; uniform vec3 uRimA; varying vec3 vWP;
 float fogAt(vec2 p){ return mix(1.,smoothstep(.02,.95,texture2D(uFog,p/128.+.5).r),uFogOn); }
 vec3 veil(vec3 c,float f){ float l=dot(c,vec3(.3,.59,.11)); return mix(mix(vec3(l),c,.78)*mix(vec3(.36,.37,.5),vec3(.32,.33,.5),uNight),c,f); }
-/** the toy side is lit like a playground, the office side like a room with half the lamps dead */
-vec3 mood(vec3 c,vec2 p){ float s=smoothstep(-1.5,1.5,p.x-p.y); return c*mix(vec3(.8,.79,.8),vec3(.84,.82,.66)*(1.-uNight*.2),s); }
+/** the coast lies in the sun, the forest of the village in blue shade */
+vec3 mood(vec3 c,vec2 p){ float s=smoothstep(-1.5,1.5,p.x-p.y); return c*mix(vec3(.86,.84,.8),vec3(.86,.86,.95),s); }
 float by2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}float bayer(vec2 p){return by2(.5*p)*.25+by2(p)+.03;}
 float hash12(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }`;
 export const HGT = /* glsl */`uniform sampler2D uHgt; float hgt(vec2 p){ return texture2D(uHgt,(p+${WORLD.toFixed(1)})/${(WORLD * 2).toFixed(1)}*${((HN - 1) / HN).toFixed(6)}+${(.5 / HN).toFixed(6)}).r; }`;
-export interface SkinOpt { glow?: boolean; rim?: number; wind?: number; fade?: boolean; hero?: boolean; fogless?: boolean; sat?: number; parts?: boolean; pit?: boolean; /** vertex colours above 1 glow */ lit?: boolean; /** darker towards the floor, lit from above */ foot?: boolean }
+export interface SkinOpt { /** parts baked as light shine. A number says how much of it by day */ glow?: boolean | number; rim?: number; wind?: number; fade?: boolean; hero?: boolean; fogless?: boolean; sat?: number; parts?: boolean; pit?: boolean; /** vertex colours above 1 glow */ lit?: boolean; /** darker towards the floor, lit from above */ foot?: boolean }
 export interface HeroUniforms { uFlash: { value: T.Color }; uFade: { value: number }; uTint: { value: T.Color }; uRimC: { value: T.Color } }
 export const heroUniforms = (): HeroUniforms => ({ uFlash: { value: new T.Color(0, 0, 0) }, uFade: { value: 1 }, uTint: { value: new T.Color(1, 1, 1) }, uRimC: { value: new T.Color('#ffffff') } });
 /** Patches a standard/lambert material. */
@@ -30,7 +30,7 @@ wq=modelMatrix*wq; ${o.pit ? PIT_V : ''} ${o.wind ? `{ float k=pow(max(0.,transf
     if (o.fade) f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n{ vec2 d=(vViewPosition.xy/vViewPosition.z-uHero.xy/uHero.z)*(-uHero.z/26.); float k=(1.-smoothstep(.07,.15,length(d)))*step(vViewPosition.z,-uHero.z-1.2); if(k*.82>bayer(gl_FragCoord.xy)) discard; }`);
     if (hu) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(uFade<bayer(gl_FragCoord.xy)) discard;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=uTint;');
     if (o.parts) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vFx.y<bayer(gl_FragCoord.xy)) discard;');
-    if (o.glow) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n#ifdef USE_ROUGHNESSMAP\n{ float g=1.-texture2D(roughnessMap,vRoughnessMapUv).r; g=smoothstep(.12,1.,g); totalEmissiveRadiance+=diffuseColor.rgb*g*uGlow*(1.+uNight*.9); }\n#endif`);
+    if (o.glow) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n#ifdef USE_ROUGHNESSMAP\n{ float g=1.-texture2D(roughnessMap,vRoughnessMapUv).r; g=smoothstep(.12,1.,g); totalEmissiveRadiance+=diffuseColor.rgb*g*uGlow*(${(typeof o.glow === 'number' ? o.glow : 1).toFixed(2)}+uNight*${typeof o.glow === 'number' ? '.4' : '.9'}); }\n#endif`);
     if (o.lit) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float g=max(vColor.r,max(vColor.g,vColor.b)); totalEmissiveRadiance+=vColor.rgb*step(1.01,g)*.5; }');
     if (o.foot) f = f.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.95+.5*smoothstep(-.2,2.4,vWP.y);');
     const rim = o.rim ?? .35; f = f.replace('#include <opaque_fragment>', `{ float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.); outgoingLight+=fr*${rim.toFixed(2)}*(diffuseColor.rgb*.75+.12)*${hu ? 'mix(uRimA,uRimC,.55)' : 'uRimA'}; ${hu ? 'outgoingLight=mix(outgoingLight,uFlash,saturate(max(uFlash.r,max(uFlash.g,uFlash.b))*.55*(.35+fr)));' : ''} ${o.parts ? 'outgoingLight+=vFx.x*vec3(1.,.85,.7)*.55;' : ''} ${hu || o.parts ? '' : 'outgoingLight=mood(outgoingLight,vWP.xz);'} ${o.fogless ? '' : 'outgoingLight=veil(outgoingLight,fogAt(vWP.xz));'} }\n#include <opaque_fragment>`);

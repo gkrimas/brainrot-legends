@@ -1,125 +1,18 @@
-"""Map models: trees, rocks, towers, maze walls, the two AI data centres, minions, camps and bosses. Ids start with w_.
-Blue side: a soft toy world. Red side: endless yellow office rooms with neon left on."""
+"""Things of the world that are not scenery: the two data centres, lane creeps and creatures. Ids start with w_. Everything faces +Z, feet on y=0.
+The places themselves are in land.py."""
 from parts import *
 def rnd(s): return np.random.default_rng(s)
 def bump(a,f): return lambda P: a*np.sin(P[...,0]*f+1.7*np.sin(P[...,2]*f*.6))*np.sin(P[...,1]*f*.8+.6)*np.sin(P[...,2]*f*1.1)
-def lean(seed,a=.12): r=rnd(seed); return r.uniform(-a,a),r.uniform(-a,a)
-CANDY=['#ff6fae','#ffd23f','#4fc8ff','#6fe07a','#b98aff','#ff9a3d']
 def star(x,y,z,r,fin='plastic',col='#ffd23f',d=.12,R=None,n=5,q=.5): # chunky star prism with a raised middle
     v=[[0,0,d],[0,0,-d]]+[[math.sin(i*math.pi/n)*r*(1 if i%2==0 else q),math.cos(i*math.pi/n)*r*(1 if i%2==0 else q),s*d*.45] for s in(1,-1) for i in range(2*n)]; m=2*n; f=[]
     for i in range(m): j=(i+1)%m; f+=[[0,2+j,2+i],[1,2+m+i,2+m+j],[2+i,2+j,2+m+j],[2+i,2+m+j,2+m+i]]
     v=np.array(v,float); f=np.array(f); f=f[:,::-1] if orient(v,f)<0 else f; v=v@rotm(R).T if R else v; return put(v+[x,y,z],f,fin,col)
-def tor(y,R,r,col,fin='plastic',at=(0,0),seg=24,m=10,ry=1): return lathe([(R+math.sin(i*TAU/m)*r,y-math.cos(i*TAU/m)*r*ry) for i in range(m+1)],fin,col,at=(at[0],0,at[1]),seg=seg)
 TAU=2*math.pi
 def bigeyes(x,y,z,s,look=(0,0),lash=False,w='#ffffff'): # wide open cartoon eyes
     for k in(-1,1): ball(x+k*s*.95,y,z,s,'eye',w,sy=1.15,sz=.45,seg=16); ball(x+k*s*.95+look[0]*s,y+look[1]*s,z+s*.36,s*.52,'eye','#120d18',sy=1.1,sz=.35,seg=12); ball(x+k*s*.95+look[0]*s+s*.2,y+look[1]*s+s*.28,z+s*.52,s*.17,'eye','#ffffff',seg=8)
 def smile(x,y,z,w,r=.03,col='#5a1a2c'): mouth([(x-w,y+w*.35,z-w*.12),(x-w*.5,y,z),(x+w*.5,y,z),(x+w,y+w*.35,z-w*.12)],r,col)
-# --- blue side: an inflatable obstacle course, the kind you fall off on television ---
-def pine(x,y,z,s): # small padded fir
-    lathe([(.09*s,0),(.08*s,.3*s),(0,.3*s)],'plastic','#8a5a3a',at=(x,y,z),seg=8)
-    for i in range(3): lathe([(0,.18*s+.3*s*i),(.42*s-.1*s*i,.16*s+.3*s*i),(.45*s-.1*s*i,.23*s+.3*s*i),(.12*s,.6*s+.3*s*i),(0,.64*s+.3*s*i)],'plastic',['#1f9a4a','#2bb356','#45c968'][i],at=(x,y,z),seg=9)
-def snow(x,y,z,hx,hz,seed=1): # snow lying on a block, with drips over the front and back
-    r=rnd(seed); G('#ffffff',[B(x,y,z,hx,.13,hz,.13)]+[E(x+u*hx*.8,y+.1,z,.42,.15,hz*.75) for u in(-.7,0,.6)]+[C(x+u*hx,y,z+k*hz*.93,x+u*hx,y-r.uniform(.15,.5),z+k*(hz+.03),.15,.05) for k in(-1,1) for u in np.linspace(-.9,.9,max(3,int(hx*2.6)))],'plastic',.1,.07,ratio=.3,col2='#cfe6ff')
-def bolt(x,y,z,s=.09,col='#ffffff'): ball(x,y,z,s,'plastic',col,sz=.5,seg=6)
-def w_tree0(): # giant bouncy ball on a ring
-    CAPT[0]=1500; STRIPE[0]=.62; ball(0,1.42,0,1.18,'candy','#ff3f86',col2='#ff79ab',seg=30); tor(.3,.86,.3,'#ff8a1c',seg=22,m=8); [ball(math.sin(i*TAU/8)*1.12,.32,math.cos(i*TAU/8)*1.12,.12,'plastic','#ffe04a',seg=6) for i in range(8)]
-def w_tree1(): # candy crate under snow, with a fir on top
-    CAPT[0]=1700; STRIPE[0]=1.5; G('#ffffff',[B(0,.85,0,.85,.78,.85,.14)],'candy',.02,.08,ratio=.3,col2='#ff5f95'); G('#22b7b0',[B(0,.14,0,.95,.15,.95,.08)],'plastic',.02,.08,ratio=.3); snow(0,1.72,0,.92,.92,3); pine(-.12,1.82,.05,1.5); pine(.55,1.8,-.4,.8)
-def w_tree2(): # crown on a padded plinth
-    CAPT[0]=1700; STRIPE[0]=1.3; lathe([(0,0),(1.0,0),(1.05,.1),(1.0,.3),(.86,.36),(.84,.95),(.98,1.02),(1.02,1.18),(.95,1.3),(0,1.3)],'candy','#7a4dff',col2='#9d78ff',seg=26); bone(None)
-    lathe([(.74,1.3),(.8,1.34),(.92,1.95),(.86,1.97),(.72,1.45)],'gold','#ffc21c',seg=30); [ (cone((math.sin(a)*.86,1.85,math.cos(a)*.86),(math.sin(a)*1.0,2.62,math.cos(a)*1.0),.34,'gold','#ffc21c',6), ball(math.sin(a)*1.0,2.62,math.cos(a)*1.0,.14,'plastic','#ff4f8f',seg=8), ball(math.sin(a+.4)*.86,1.62,math.cos(a+.4)*.86,.1,'eye',['#35c8ff','#7be84a'][i%2],seg=6)) for i in range(8) for a in[i*TAU/8]]; G('#ff5f95',[E(0,1.75,0,.68,.5,.68)],'plastic',.02,.1,ratio=.3)
-def w_rock0(): # two wobbly striped cushions
-    CAPT[0]=900; STRIPE[0]=1.1; G('#ff4a7d',[B(0,.55,0,.82,.52,.82,.26)],'candy',.02,.08,ratio=.3,col2='#ff86ab'); G('#ffc21c',[B(.08,1.5,-.05,.62,.42,.62,.22,(0,.5,0))],'candy',.02,.08,ratio=.3,col2='#ffe06a'); G('#22a5f2',[B(1.05,.36,.5,.36,.34,.36,.14,(0,.3,0))],'plastic',.02,.08,ratio=.3)
-def w_rock1(): # crate with a trampoline on top
-    CAPT[0]=900; STRIPE[0]=2.6; G('#128a70',[B(0,.5,0,.85,.5,.85,.1)],'plastic',.02,.08,ratio=.3); G('#ffffff',[B(0,.62,0,.88,.14,.88,.03)],'candy',.02,.07,ratio=.3,col2='#6a4dd8'); G('#0f9f7e',[B(0,1.08,0,.95,.12,.95,.09)],'plastic',.02,.07,ratio=.3); G('#ff4a7d',[B(0,1.2,0,.74,.06,.74,.05)],'plastic',.02,.07,ratio=.3); [bolt(a*.83,1.22,b*.83,.08,'#ffe04a') for a in(-1,1) for b in(-1,1)]
-def w_bush(): # a thicket of pool noodles
-    CAPT[0]=2400; r=rnd(3); by={}
-    for i in range(46):
-        a=i*2.4; d=math.sqrt((i+.5)/46)*1.0; x,z=math.sin(a)*d,math.cos(a)*d; h=r.uniform(1.0,1.7)*(1.12-.3*d); t=a+r.uniform(-.6,.6); o=.18+.42*d; c=['#8df09a','#b6f56a','#5fe0c0','#ffa6dc','#7be08a'][i%5]
-        by.setdefault(c,[]).extend(chain([(x,0,z),(x+math.sin(t)*o*.25,h*.6,z+math.cos(t)*o*.25),(x+math.sin(t)*o,h,z+math.cos(t)*o)],[.085,.1,.11]))
-    for c,p in by.items(): G(c,p,'plastic',.03,.01,ratio=.35)
-def bushy(seed,cols,glow=None,tips=None):
-    r=rnd(seed); by={}
-    for i in range(170):
-        a=r.uniform(0,6.283); d=math.sqrt(r.random())*.95; x,z=math.sin(a)*d,math.cos(a)*d; h=r.uniform(.95,1.65)*(1.1-.3*d); t=a+r.uniform(-.7,.7); o=.3+.45*d; w=.1; V,F=by.setdefault(cols[r.integers(len(cols))],([],[])); b=len(V); sx,sz=math.cos(t)*w,-math.sin(t)*w; P=lambda q: np.array([x+math.sin(t)*o*q**2,h*q*(1-.18*q*q),z+math.cos(t)*o*q**2])
-        for k in range(4): q=k/3; ww=[.8,1.1,1,.45][k]; p=P(q); V+=[p-[sx*ww,0,sz*ww],p+[sx*ww,0,sz*ww]]
-        for k in range(3): c=b+k*2; F+=[[c,c+1,c+3],[c,c+3,c+2]]
-        if tips and i%4==0: ball(*P(1.02),.06,'glow',tips[i//4%len(tips)],seg=5)
-    for c,(V,F) in by.items(): put(np.array(V),np.array(F),'plastic',c)
-    if glow: [ball(math.sin(i*2.4)*.6,.95+.12*(i%4),math.cos(i*2.4)*.6,.11,'plastic',glow,seg=6) for i in range(8)]
-def w_mush(): # launch pad, flat enough to run over
-    CAPT[0]=500; G('#ff4a7d',[B(0,.06,0,1.0,.07,.74,.05)],'plastic',.02,.06,ratio=.25); G('#17a56f',[B(0,.12,0,.84,.05,.58,.04)],'plastic',.02,.06,ratio=.25); [bolt(a*.9,.13,b*.64,.055) for a in(-1,1) for b in(-1,1)]; [G('#8ff0b4',[C(-.24,.17,z-.12,0,.17,z+.1,.05),C(.24,.17,z-.12,0,.17,z+.1,.05)],'plastic',.01,.035,ratio=.4) for z in(-.16,.14)]
-def w_sign(): # soft arrow sign
-    CAPT[0]=900; lathe([(.1,0),(.1,1.5),(0,1.5)],'plastic','#ffffff',seg=10); [lathe([(.1,.2+.3*i),(.14,.27+.3*i),(.1,.34+.3*i)],'plastic','#ff6fae',seg=10) for i in range(4)]; G('#4fc8ff',[B(-.1,1.55,.05,.6,.24,.1,.09)],'plastic',.02,.05,ratio=.3); G('#ffd23f',[C(.5,1.95,.05,1.0,1.55,.05,.1),C(1.0,1.55,.05,.5,1.15,.05,.1),C(.0,1.55,.1,.95,1.55,.05,.09)],'plastic',.05,.05,ratio=.3); bigeyes(-.35,1.6,.14,.1)
-def w_lamp_b(): # flag pole with a banner and a light
-    CAPT[0]=900; STRIPE[0]=3.; lathe([(0,0),(.4,0),(.42,.08),(.2,.5),(0,.5)],'plastic','#1fb5ad',seg=12); lathe([(.09,.4),(.09,3.0),(0,3.0)],'candy','#ffffff',col2='#ff4a7d',seg=8); ball(0,3.12,0,.2,'glow','#ffe88a',seg=10)
-    cone((0,2.78,0),(.98,2.78,0),.05,'plastic','#ffd23f',6); G('#1f7fe8',[B(.52,2.0,0,.38,.72,.04,.02)],'plastic',.01,.05,ratio=.3); [cone((.52+k*.2,1.3,0),(.52+k*.2,1.02,0),.19,'plastic','#1f7fe8',3) for k in(-1,1)]
-    for z in(-.05,.05): star(.52,2.18,z,.27,'plastic','#ffffff',.02,None,8,.74); ball(.52,2.18,z*1.3,.1,'plastic','#1f7fe8',sz=.3,seg=8); G('#ffd23f',[B(.52,1.62,z,.3,.045,.012,.01)],'plastic',.01,.03,ratio=.4)
-def wall(n,L=3.3): return [(-L+(i+.5)*2*L/n) for i in range(n)]
-def w_wall_b(): # padded pink block, yellow lid, orange foot
-    CAPT[0]=1300; STRIPE[0]=.72; G('#ff3f77',[B(0,1.12,0,3.24,.9,.44,.2)],'candy',.02,.09,ratio=.3,col2='#ff7fa6'); G('#ffc41c',[B(0,2.12,0,3.32,.24,.53,.17)],'dash',.02,.08,ratio=.3); G('#ff8a1c',[B(0,.15,0,3.34,.17,.52,.08)],'plastic',.02,.08,ratio=.3); [bolt(x,.17,k*.53,.075) for x in wall(7) for k in(-1,1)]
-    for k in(-1,1):
-        for x,c in((-1.65,'#ffffff'),(1.65,'#ffffff')): star(x,1.15,k*.44,.5,'plastic',c,.05,None,8,.76); ball(x,1.15,k*.48,.18,'plastic','#ff3f77',sz=.25,seg=10)
-def w_wall_b1(): # candy block with snow running over it
-    CAPT[0]=1700; STRIPE[0]=.95; G('#ffffff',[B(0,1.05,0,3.24,.95,.46,.12)],'candy',.02,.09,ratio=.3,col2='#ff5f95'); G('#1fb5ad',[B(0,.14,0,3.34,.15,.54,.07)],'plastic',.02,.08,ratio=.3); snow(0,2.08,0,3.32,.54,5); pine(-2.3,2.15,0,1.0); pine(1.7,2.15,0,.8)
-def w_wall_b2(): # orange rail with yellow caps and a vine, blue panel below
-    CAPT[0]=1900; G('#1e8fee',[B(0,.95,0,3.2,.82,.22,.06)],'plastic',.02,.09,ratio=.25); G('#0f6fcb',[B(0,.2,0,3.3,.2,.36,.07)],'plastic',.02,.09,ratio=.25)
-    [cone((x,.38,k*.24),(x,1.0,k*.24),.42,'plastic','#6fd0ff',3) for x in wall(9) for k in(-1,1)]; [bolt(x,1.55,k*.23,.06,'#ffe04a') for x in wall(8) for k in(-1,1)]
-    G('#ff7a14',[B(0,1.86,0,3.24,.16,.3,.1)],'plastic',.02,.08,ratio=.3)
-    for x in(-3.1,-1.03,1.03,3.1): G('#ff7a14',[B(x,1.1,0,.22,1.1,.36,.08)],'plastic',.02,.08,ratio=.3); G('#ffd21c',[B(x,2.28,0,.3,.17,.42,.13),E(x,2.5,0,.17,.12,.17)],'plastic',.05,.07,ratio=.3)
-    q=[(-3.2+.16*i,1.9+.24*math.sin(i*.8),.36*math.cos(i*.8)) for i in range(41)]; G('#7fd21c',chain(q,[.06]*41),'plastic',.01,.045,ratio=.3); [ball(q[i][0],q[i][1]+.1,q[i][2]*1.15,.12,'plastic',['#9be82a','#5fc21a'][i%2],sy=.5,seg=5) for i in range(2,40,4)]
-def w_blk0(): # border: tall pink and yellow block
-    CAPT[0]=500; STRIPE[0]=.45; G('#ff4a7d',[B(0,1.8,0,2.0,1.8,2.0,.22)],'candy',.02,.2,ratio=.25,col2='#ff86ab'); G('#ffc41c',[B(0,3.72,0,2.08,.3,2.08,.22)],'dash',.02,.16,ratio=.25)
-def w_blk1(): # border: blue block with a crown of white studs
-    CAPT[0]=600; STRIPE[0]=.45; G('#1e8fee',[B(0,1.8,0,2.0,1.8,2.0,.22)],'candy',.02,.2,ratio=.25,col2='#45aef8'); G('#ff8a1c',[B(0,3.72,0,2.08,.28,2.08,.2)],'plastic',.02,.16,ratio=.25); [bolt(a*1.65,4.02,b*1.65,.2,'#ffe04a') for a in(-1,0,1) for b in(-1,0,1) if a or b]
-def w_blk2(): # border: candy block in snow
-    CAPT[0]=900; STRIPE[0]=.55; G('#ffffff',[B(0,1.75,0,1.95,1.75,1.95,.2)],'candy',.02,.2,ratio=.25,col2='#ff6f9f'); snow(0,3.6,0,2.05,2.05,8); pine(-.7,3.7,.4,1.7); pine(.8,3.7,-.6,1.2)
-def w_spin_b(): # striped arm that never stops turning
-    CAPT[0]=2200; STRIPE[0]=.8; lathe([(0,0),(1.1,0),(1.15,.2),(.7,.6),(.5,1.5),(0,1.5)],'plastic','#ff8a1c',seg=22); tor(.35,1.02,.2,'#ffd21c',seg=20,m=8); bone('spin0',(0,1.9,0)); lathe([(0,1.5),(.62,1.55),(.66,1.9),(.6,2.2),(0,2.3)],'plastic','#ffd21c',seg=18); G('#ffffff',[C(-3.4,1.9,0,3.4,1.9,0,.36)],'candy',.02,.1,ratio=.3,col2='#ff3f77'); [ball(k*3.5,1.9,0,.52,'plastic','#7a4dff',seg=12) for k in(-1,1)]; star(0,2.3,0,.4,'plastic','#ffffff',.1,(1.571,0,0)); bone()
-def w_arch_b(): # inflatable gate over a lane
-    CAPT[0]=2600; STRIPE[0]=.6; q=[(math.cos(math.pi*i/14)*4.6,.2+math.sin(math.pi*i/14)**.7*5.0,0) for i in range(15)]; G('#ff4a7d',chain(q,[.5]*15),'candy',.02,.14,ratio=.3,col2='#ffffff'); [G('#1fb5ad',[B(k*4.6,.3,0,.85,.32,.85,.12)],'plastic',.02,.1,ratio=.3) for k in(-1,1)]; G('#1f7fe8',[B(0,5.15,0,1.75,.52,.42,.2)],'plastic',.02,.09,ratio=.3)
-    for k in(-1,1): [star(x,5.15,k*.42,.36 if x else .48,'plastic','#ffd21c',.06) for x in(-1.05,0,1.05)]
-# --- red side: endless yellow office rooms, with an arcade left on in the dark ---
-YW,YD='#d3d270','#b9bb68'
-def w_dead1(): # tower of old TVs that never turn off
-    CAPT[0]=1500; S=[('#22e6ff',':)'),('#ff3fa8','x'),('#b7ff2a','o'),('#ffb01f',':)')]; y=0
-    for i,(c,f) in enumerate(S):
-        s=1-.13*i; h=.52*s; r=[.25,-.4,.5,-.15][i]; G(['#4a4238','#5c5444','#3a3440','#6a604a'][i],[B(0,y+h,0,.72*s,h,.58*s,.08,(0,r,0))],'plastic',.02,.09,ratio=.25); R=rotm((0,r,0)); at=lambda u,v,d: tuple(np.array([0,y+h,0])+R@np.array([u*s,v*s,d*s])); X=at(-.08,0,.58); G(c,[B(*X,.5*s,.38*s,.03,.07,(0,r,0))],'glow',.01,.06,ratio=.3)
-        [ball(*at(-.08+k*.18,.1,.63),.07*s,'eye','#0c0a12',sy=1.5,seg=6) for k in(-1,1)]; mouth([at(-.28,-.08,.62),at(-.08,-.2,.63),at(.12,-.08,.62)],.035,'#0c0a12'); [ball(*at(.57,.15-.25*k,.59),.055*s,'steel','#a09880',seg=6) for k in(0,1)]; y+=2*h
-    [G('#22202a',[C(0,y-.05,0,k*.42,y+.55,.05,.025)],'steel',.01,.03,ratio=.5) for k in(-1,1)]
-def w_drock0(): # filing cabinet and boxes
-    CAPT[0]=700; G('#7d8478',[B(0,.75,0,.5,.75,.55,.04)],'steel',.01,.08,ratio=.25,col2='#4c5248'); [G('#939a8c',[B(0,.3+.45*i,.56+(.16 if i==1 else 0),.43,.19,.03+(.14 if i==1 else 0),.02)],'steel',.01,.05,ratio=.3) for i in range(3)]; [G('#2a2a2a',[B(0,.3+.45*i,.62+(.26 if i==1 else 0),.12,.03,.03,.01)],'plastic',.01,.03,ratio=.4) for i in range(3)]; G('#b98a52',[B(1.0,.35,.2,.42,.35,.38,.02,(0,.4,0)),B(.95,.85,.15,.28,.2,.28,.02,(0,-.3,0))],'paper',.01,.06,ratio=.25)
-def w_drock1(): # one lonely TV
-    CAPT[0]=700; G('#4a4238',[B(0,.55,0,.75,.55,.6,.09)],'plastic',.02,.08,ratio=.25); G('#a04bff',[B(-.1,.58,.6,.5,.4,.03,.08)],'glow',.01,.06,ratio=.3); [ball(-.1+k*.2,.66,.64,.08,'eye','#0c0a12',sy=1.4,seg=6) for k in(-1,1)]; mouth([(-.35,.42,.64),(-.1,.32,.65),(.15,.42,.64)],.04,'#0c0a12'); G('#b98a52',[B(.95,.3,.35,.36,.3,.34,.02,(0,.5,0))],'paper',.01,.06,ratio=.25)
-def w_dbush(): CAPT[0]=2400; bushy(5,['#8f7d33','#a8954a','#6f6126','#c4b264'],None,['#ff3fa8','#22e6ff','#fff3a0','#fff3a0']) # carpet that kept growing
-def w_grave(): # wet floor sign, or an office chair turned away from you
-    CAPT[0]=700; [G('#f2c21e',[B(0,.5,k*.2,.32,.55,.06,.03,(k*-.32,0,0))],'plastic',.01,.05,ratio=.3) for k in(-1,1)]; [ (cone((0,.45,k*.29),(0,.82,k*.2),.17,'plastic','#2a2320',3), ball(0,.3,k*.35,.05,'plastic','#2a2320',seg=6)) for k in(-1,1)]
-def w_lamp_r(): # ceiling light on a stand, still buzzing
-    CAPT[0]=700; lathe([(0,0),(.4,0),(.38,.07),(.05,.12),(.05,2.35),(0,2.35)],'steel','#8a8468',seg=10); G('#d9d4b4',[B(0,2.5,.12,.72,.09,.42,.03,(.55,0,0))],'plastic',.01,.05,ratio=.3); G('#fffbe0',[B(0,2.42,.17,.62,.05,.33,.02,(.55,0,0))],'glow',.01,.05,ratio=.3); G('#2a2620',chain([(0,2.45,-.1),(.1,1.6,-.3),(.05,.6,-.2),(.3,.05,-.5)],[.025]*4),'rubber',.01,.03,ratio=.4)
-def w_chair(): # office chair
-    CAPT[0]=900; [G('#2a2a2c',[C(0,.22,0,math.sin(i*1.257)*.42,.12,math.cos(i*1.257)*.42,.045)],'plastic',.01,.035,ratio=.35) for i in range(5)]; [ball(math.sin(i*1.257)*.42,.06,math.cos(i*1.257)*.42,.06,'plastic','#17171a',seg=6) for i in range(5)]; cone((0,.2,0),(0,.62,0),.07,'steel','#8a8a88',6); G('#7a3a34',[B(0,.62,0,.36,.08,.36,.07),B(0,1.12,-.34,.33,.36,.07,.07,(-.12,0,0))],'cloth',.02,.05,ratio=.3); G('#2a2a2c',[C(0,.6,-.2,0,.9,-.4,.04)],'plastic',.01,.035,ratio=.35)
-def w_arcade(): # arcade machine nobody switched off
-    CAPT[0]=1100; G('#3a1f6a',[B(0,.55,0,.55,.55,.5,.04),B(0,1.6,-.12,.55,.62,.38,.04),B(0,2.2,.02,.57,.2,.5,.04)],'plastic',.02,.06,ratio=.3); G('#22e6ff',[B(0,1.55,.27,.42,.36,.03,.02,(-.18,0,0))],'glow',.01,.05,ratio=.3); G('#ff3fa8',[B(0,2.2,.53,.48,.13,.02,.02)],'glow',.01,.04,ratio=.3); G('#1a1426',[B(0,1.08,.42,.53,.06,.24,.03,(.2,0,0))],'plastic',.01,.05,ratio=.3); [ball(-.3+.15*i,1.16,.46,.05,'glow',['#ff3a3a','#ffe04a','#7be84a','#ffffff'][i],seg=6) for i in range(4)]
-    [G('#ffb01f',[B(k*.565,1.2,-.05,.012,.9,.05,.005,(.12,0,0))],'glow',.01,.04,ratio=.4) for k in(-1,1)]; [ball(k*.15,1.66,.33,.07,'eye','#0c0a12',sy=1.4,sz=.4,seg=6) for k in(-1,1)]; mouth([(-.2,1.45,.31),(0,1.36,.31),(.2,1.45,.31)],.03,'#0c0a12')
 def spin3(y,c,s,sh): # what hangs over a tower and shoots
     bone('spin0',(0,y,0)); star(0,y,0,.62*s,'glow',c,.2*s) if sh=='star' else lathe([(0,-.75*s),(.42*s,-.1*s),(.36*s,.22*s),(0,.85*s)],'glow',c,at=(0,y,0),seg=4); [ (star(math.sin(i*2.094)*.85*s,y+.1*(i-1),math.cos(i*2.094)*.85*s,.22*s,'glow','#ffffff',.08*s) if sh=='star' else ball(math.sin(i*2.094)*.8*s,y+.1*(i-1),math.cos(i*2.094)*.8*s,.13*s,'glow',['#22e6ff','#b7ff2a','#ffb01f'][i],seg=6)) for i in range(3)]; bone()
-def w_tower_b(): # bouncy guardian: rings, a cube head, foam gloves
-    CAPT[0]=6500; lathe([(0,0),(1.75,0),(1.85,.15),(1.75,.42),(0,.42)],'plastic','#ffffff',seg=28); [ball(math.sin(i*.785)*1.62,.42,math.cos(i*.785)*1.62,.2,'plastic',CANDY[i%6],seg=10) for i in range(8)]
-    for i,(R,r,c) in enumerate(((1.05,.5,'#4fc8ff'),(.92,.46,'#ffd23f'),(.8,.42,'#ff6fae'))): tor(.85+.74*i,R,r,c,seg=30,m=12); lathe([(0,.45+.74*i),(R,.6+.74*i),(R,1.15+.74*i),(0,1.25+.74*i)],'plastic',c,seg=20)
-    G('#4fc8ff',[B(0,3.55,0,1.05,.88,.95,.34)],'plastic',.05,.08,ratio=.3,col2='#2a9ae8'); bigeyes(0,3.72,.9,.33,(0,-.05)); G('#5a1a2c',[E(0,3.1,.93,.36,.2,.1)],'mouth',.02,.04); G('#ff7a9a',[E(0,2.99,1.0,.2,.09,.06)],'plastic',.02,.035); [ball(k*.78,3.3,.88,.15,'plastic','#ff9fd0',sz=.4,sy=.7,seg=10) for k in(-1,1)]
-    lathe([(.7,4.35),(.78,4.42),(.76,4.6),(.66,4.6)],'gold','#ffc93a',seg=24); [cone((math.sin(i*1.257)*.7,4.52,math.cos(i*1.257)*.7),(math.sin(i*1.257)*.86,4.98,math.cos(i*1.257)*.86),.2,'gold','#ffc93a',6) for i in range(5)]
-    for k in(-1,1): G('#ffffff',[C(k*1.05,2.9,.1,k*1.55,2.45,.35,.17),E(k*1.72,2.42,.62,.38,.38,.36),C(k*1.72,2.7,.62,k*1.66,3.0,.6,.13),*[C(k*1.72+(i-1)*.2,2.6,.85,k*1.72+(i-1)*.22,2.35,1.02,.14) for i in range(3)]],'plastic',.08,.06,ratio=.25,col2='#d8e4ff')
-    spin3(5.45,'#ffe14a',1.0,'star')
-def w_tower_r(): # pillar of the back rooms with a screen for a face
-    CAPT[0]=6500; lathe([(0,0),(1.8,0),(1.8,.2),(1.55,.32),(1.5,.5),(0,.5)],'stone','#4a4152',seg=8,col2='#221c2a'); lathe([(1.58,.3),(1.66,.34),(1.6,.42)],'glow','#ff3fa8',seg=8)
-    G(YW,[B(0,1.85,0,.92,1.4,.92,.03)],'wallpaper',.01,.08,ratio=.1,col2=YD); G('#5a4428',[B(0,.62,0,1.0,.18,1.0,.03),B(0,3.1,0,1.06,.14,1.06,.04)],'wood',.01,.07,ratio=.2,col2='#33240f'); [ (G('#cfcabb',[B(a*.98,1.9,b*.98,.09,1.05,.09,.03)],'steel',.01,.06,ratio=.3), cone((a*1.08,.95,b*1.08),(a*1.08,2.95,b*1.08),.075,'glow','#fff3b0',6)) for a in(-1,1) for b in(-1,1)]
-    G('#07060c',[B(0,1.75,.93,.42,.62,.03,.02)],'eye',.01,.05,ratio=.25); [ball(k*.15,2.0,.97,.075,'glow','#ffffff',sz=.3,seg=8) for k in(-1,1)]
-    G('#2c2634',[B(0,3.95,.05,1.22,.78,.85,.16),B(0,3.95,-.85,.8,.5,.3,.12)],'plastic',.08,.08,ratio=.25,col2='#18141f'); G('#170d20',[B(0,3.98,.88,1.02,.6,.05,.14)],'eye',.02,.05,ratio=.25)
-    [G('#ff3fa8',[C(k*.62,4.35,.95,k*.28,4.2,.96,.06),C(k*.62,4.02,.95,k*.28,4.18,.96,.06)],'glow',.01,.035,ratio=.4) for k in(-1,1)]; [G('#ff3fa8',[B((i-3)*.22,3.68+.05*abs(i-3)*.5,.95,.085,.13-.01*abs(i-3),.03,.02)],'glow',.01,.03,ratio=.35) for i in range(7)]
-    [G('#6a6474',[C(k*.4,4.7,-.1,k*1.0,5.6,-.3,.05,.03)],'steel',.01,.045,ratio=.4) for k in(-1,1)]; [ball(k*1.0,5.62,-.3,.12,'glow','#22e6ff',seg=8) for k in(-1,1)]
-    for k in(-1,1): G('#d8d4c8',[B(k*1.62,3.6,.2,.2,.18,.4,.05,(.25,k*.4,0)),C(k*1.1,3.7,0,k*1.6,3.62,.1,.07)],'plastic',.02,.05,ratio=.3); ball(k*1.78,3.5,.6,.13,'glow','#ff2a3a',seg=8)
-    [G(c,chain([(math.sin(t)*1.0,3.0,math.cos(t)*.98),(math.sin(t)*1.35,1.7,math.cos(t)*1.35),(math.sin(t+.3)*1.55,.5,math.cos(t+.3)*1.55)],[.055,.055,.055]),'rubber',.02,.05,ratio=.35) for t,c in((.8,'#ff3fa8'),(2.2,'#22e6ff'),(3.9,'#b7ff2a'),(5.4,'#ffb01f'))]
-    spin3(5.5,'#ff3fa8',.95,'gem')
 # --- the two AI data centres ---
 def rack(t,r,body,led,trim,h=1.05): # server cabinet with rows of lights, facing out
     R=rotm((0,t,0)); at=lambda u,v,d: tuple(R@np.array([u,v,r+d])); G(body,[B(*at(0,1.0+h,0),.62,h,.42,.07,(0,t,0))],'plastic',.01,.09,ratio=.2); G(trim,[B(*at(0,1.0+2*h,0),.68,.07,.48,.04,(0,t,0))],'plastic',.01,.07,ratio=.25)

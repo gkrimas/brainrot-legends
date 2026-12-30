@@ -149,6 +149,7 @@ def material(fin, col, col2=None, paint=()):
         sp=nd('ShaderNodeSeparateXYZ'); L.new(co,sp.inputs[0]); u=math_('ADD',math_('ADD',sp.outputs[0],math_('MULTIPLY',sp.outputs[1],-1.)),sp.outputs[2]); c=mix(ramp(math_('FRACT',math_('ADD',math_('MULTIPLY',u,STRIPE[0]),20.),0),[(.0,col),(.485,col),(.515,col2),(.985,col2),(1.,col)]),ramp(noise((1,1,1),3,2),[(.3,.93),(.7,1.)]),.6); ro=.34
     elif fin=='dash': # block top with short white strokes
         b=nd('ShaderNodeTexBrick',i_Scale=1,i_Mortar_Size=.36,i_Mortar_Smooth=.04,i_Brick_Width=1.75,i_Row_Height=.86); L.new(mp((1,1,1)),b.inputs['Vector']); c=mix(col,'#fffbe4',ramp(b.outputs[1],[(.0,1.),(.12,0.)]),'MIX'); ro=.36
+    elif fin=='leaf': g=noise((2,2,2),2.4,4); c=mix(ramp(big,[(.3,col2 or col),(.7,col)]),ramp(g,[(.3,.74),(.7,1.08)]),.8); ro=.62
     elif fin=='rubber': g=noise((1,1,1),24,3); c=mix(col,ramp(g,[(.3,.8),(.7,1.)]),.6); bump(g,.12,.01); ro=.5
     else: ro=.35
     for q in paint: # crisp painted patches: (ellipsoid, colour, edge softness, wobble)
