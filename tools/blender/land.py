@@ -85,10 +85,10 @@ def bigshoe(x,z,ry,up,s,y=0): # running shoe, big enough to sleep in
 def w_rock1(): # lost shoes, size 200
     CAPT[0]=2600; bigshoe(-.1,0,.35,'#1f6fe8',2.5); bigshoe(.95,-.55,-1.1,'#1f6fe8',1.25)
 def w_bush(): # broad leaves and hibiscus
-    CAPT[0]=1500; b=Blades(); r=rnd(8)
-    for i in range(34): a=i*2.4; d=math.sqrt((i+.5)/34)*.72; b.leaf((math.sin(a)*d,0,math.cos(a)*d),a+r.uniform(-.5,.5),1.35-.5*d,r.uniform(1.15,1.7),r.uniform(.14,.24),1.15,['#3f9a34','#62b83a','#2f8238','#86cc48','#4aa850'][i%5],5,.4)
+    CAPT[0]=760; b=Blades(); r=rnd(8)
+    for i in range(27): a=i*2.4; d=math.sqrt((i+.5)/27)*.72; b.leaf((math.sin(a)*d,0,math.cos(a)*d),a+r.uniform(-.5,.5),1.35-.5*d,r.uniform(1.15,1.7),r.uniform(.17,.29),1.15,['#3f9a34','#62b83a','#2f8238','#86cc48','#4aa850'][i%5],3,.4)
     b.done()
-    for i in range(6): a=i*2.4+.4; x,y,z=math.sin(a)*.62,1.12+.1*(i%3),math.cos(a)*.62; c=['#ff4f7a','#ffb02e','#ff6a4a'][i%3]; [ball(x+math.sin(q*1.257)*.1,y,z+math.cos(q*1.257)*.1,.085,'leaf',c,sy=.4,seg=6) for q in range(5)]; ball(x,y+.05,z,.05,'peel','#ffe45a',seg=5)
+    for i in range(6): a=i*2.4+.4; x,y,z=math.sin(a)*.62,1.12+.1*(i%3),math.cos(a)*.62; c=['#ff4f7a','#ffb02e','#ff6a4a'][i%3]; [ball(x+math.sin(q*1.257)*.1,y,z+math.cos(q*1.257)*.1,.095,'leaf',c,sy=.4,seg=4) for q in range(5)]; ball(x,y+.05,z,.05,'peel','#ffe45a',seg=4)
 def w_lamp_b(): # gelato on a lamp post
     CAPT[0]=1500; lathe([(0,0),(.36,0),(.38,.1),(.2,.2),(.14,.5),(.07,.62),(.065,1.9),(.12,1.98),(0,2.0)],'steel','#1f5a52',seg=12); lathe([(0,1.95),(.06,1.95),(.36,2.62),(.38,2.7),(.3,2.7)],'wood','#e8a850',seg=14,col2='#b87830'); [G('#b87830',[C(math.sin(a)*.07,2.0,math.cos(a)*.07,math.sin(a+.9)*.36,2.62,math.cos(a+.9)*.36,.014),C(math.sin(a)*.07,2.0,math.cos(a)*.07,math.sin(a-.9)*.36,2.62,math.cos(a-.9)*.36,.014)],'wood',.004,.03,ratio=.4) for a in [i*1.257 for i in range(5)]]
     for x,y,z,s,c in((-.17,2.82,0,.27,'#ff9ec0'),(.17,2.82,.02,.27,'#fff0b8'),(0,3.12,0,.26,'#8fe8c8')): ball(x,y,z,s,'glow',c,seg=12)
@@ -153,8 +153,8 @@ def w_drock0(): # drums, waiting
 def w_drock1(): # mushrooms, one of them awake
     CAPT[0]=2400; shroom(0,0,1.25,.95,'#c8382e','#ffe9a0',face=True); shroom(.85,.35,.65,.5,'#8a4ae0','#8ffff0',lean=.1); shroom(-.75,.4,.5,.42,'#2f8ae0','#c8ffff',lean=-.08); G('#3a7a58',[E(0,.02,.1,1.0,.16,.75)],'moss',.05,.07,ratio=.25,col2='#1f4a48',disp=bump(.03,10))
 def w_dbush(): # ferns with fireflies
-    CAPT[0]=1500; b=Blades(); r=rnd(18)
-    for i in range(36): a=i*2.4; d=math.sqrt((i+.5)/36)*.72; b.leaf((math.sin(a)*d,0,math.cos(a)*d),a+r.uniform(-.5,.5),1.4-.45*d,r.uniform(1.1,1.75),r.uniform(.11,.19),1.35,['#3a8a78','#4a72b8','#62a878','#6a5ab8','#3f9890'][i%5],7,.3,.5)
+    CAPT[0]=720; b=Blades(); r=rnd(18)
+    for i in range(30): a=i*2.4; d=math.sqrt((i+.5)/30)*.72; b.leaf((math.sin(a)*d,0,math.cos(a)*d),a+r.uniform(-.5,.5),1.4-.45*d,r.uniform(1.1,1.75),r.uniform(.13,.23),1.35,['#3a8a78','#4a72b8','#62a878','#6a5ab8','#3f9890'][i%5],4,.3,.35)
     b.done(); [ball(math.sin(i*2.4)*.7,1.05+.13*(i%4),math.cos(i*2.4)*.7,.055,'glow',['#ffe98a','#8ffff0'][i%2],seg=5) for i in range(3)]
 def w_lamp_r(): # lantern on a bamboo rod
     CAPT[0]=1300; G('#a8a04a',chain([(0,0,0),(0,1.4,0),(.08,2.3,.02),(.4,2.85,.06),(.75,2.8,.1)],[.085,.075,.06,.045,.03]),'skin',.02,.045,ratio=.3,col2='#6a6a30'); G('#4a7a5a',[E(0,.03,0,.36,.14,.36)],'moss',.03,.06,ratio=.3,col2='#1f4a48'); lantern(.75,2.15,.1,.92,'#ff6a26'); G('#2a1a14',[C(.75,2.55,.1,.75,2.82,.1,.02),C(.75,1.72,.1,.75,1.4,.1,.035,.02)],'cloth',.005,.03); G('#ffc23a',[E(.75,1.38,.1,.06,.12,.06)],'cloth',.01,.03)
@@ -201,6 +201,24 @@ def w_ball(): # beach ball
     CAPT[0]=420; [lathe([(0,-.36),(.2,-.3),(.33,-.14),(.36,0),(.33,.14),(.2,.3),(0,.36)],'plastic','#ffffff',at=(0,.12,0),seg=12,R=(.5,0,.35))]; R=rotm((.5,0,.35)); [put(np.array([[math.sin(a+q)*r*1.03,y*1.03,math.cos(a+q)*r*1.03] for r,y in((.03,.36),(.2,.3),(.33,.14),(.36,0),(.33,-.14),(.2,-.3),(.03,-.36)) for q in(0,.26,.52)])@R.T+[0,.12,0],np.array([[i*3+k,i*3+k+4,i*3+k+1] if t else [i*3+k,i*3+k+3,i*3+k+4] for i in range(6) for k in(0,1) for t in(0,1)]),'plastic',['#ff4a3a','#2f8fe8','#ffc92e'][n]) for n,a in enumerate((0,2.094,4.189))]
 def w_duck(): # rubber duck that has seen things
     CAPT[0]=640; G('#ffd22e',[E(0,.1,0,.34,.24,.42),C(0,.2,-.3,0,.36,-.52,.14,.05),E(0,.48,.2,.24,.23,.23),*[E(k*.3,.16,-.04,.08,.14,.24) for k in(-1,1)]],'plastic',.06,.045,ratio=.3,col2='#f0a81a'); G('#ff7a1c',[E(0,.43,.45,.13,.045,.11)],'plastic',.01,.035,ratio=.4); [(ball(k*.11,.55,.38,.075,'eye','#ffffff',seg=7),ball(k*.1,.54,.44,.036,'eye','#120d18',seg=6)) for k in(-1,1)]
+# --- wild things: nothing here is straight, round or the same size twice ---
+ROCK,ROCK2='#b4aa98','#6c675f'
+def moss_on(L,seed): G('#5f8a3a',L,'moss',.12,.08,ratio=.2,col2='#3c5f2c',disp=bump(.06,4+seed))
+def w_crag0(): # boulder with a broken corner
+    CAPT[0]=330; G(ROCK,[B(0,.5,0,.72,.55,.6,.1,(.2,.4,.16)),B(.5,.28,.34,.42,.36,.36,.08,(-.2,.9,.3)),B(-.55,.22,.2,.34,.32,.42,.08,(.3,-.3,-.2))],'stone',.05,.09,ratio=.2,col2=ROCK2,disp=bump(.1,2.2)); moss_on([E(-.1,1.02,-.08,.62,.13,.5,(.15,0,.15)),E(.52,.62,.3,.3,.09,.26,(0,0,-.3))],0)
+def w_crag1(): # tall one, split by a root long ago
+    CAPT[0]=360; G(ROCK,[B(-.2,.8,0,.45,.95,.5,.1,(.1,.2,.2)),B(.38,.6,.08,.36,.72,.42,.08,(-.12,-.5,-.24)),B(.05,.2,.5,.5,.3,.3,.08,(.3,.2,.1))],'stone',.03,.09,ratio=.2,col2=ROCK2,disp=bump(.1,1.9)); moss_on([E(-.36,1.72,0,.36,.12,.4,(0,0,.2)),E(.08,.48,.6,.42,.08,.22,(.3,0,0))],1)
+def w_crag2(): # low flat ledges
+    CAPT[0]=320; G(ROCK,[B(0,.22,0,.98,.26,.66,.09,(.05,.3,.06)),B(-.2,.55,-.14,.66,.2,.48,.08,(-.06,-.2,-.05)),B(.72,.2,.4,.36,.24,.3,.07,(.2,.8,.2))],'stone',.04,.09,ratio=.2,col2=ROCK2,disp=bump(.09,2.6)); moss_on([E(-.3,.78,-.2,.5,.08,.36)],2)
+def w_stone(): CAPT[0]=84; G(ROCK,[E(-.04,.05,0,.3,.17,.23,(.1,.4,.12)),E(.14,.04,.08,.18,.13,.17,(0,.9,-.2))],'stone',.06,.05,ratio=.2,col2=ROCK2,disp=bump(.05,4))
+def w_reed(): # reeds with a cattail or two
+    CAPT[0]=170; b=Blades(); r=rnd(31); [b.leaf((r.uniform(-.28,.28),-.1,r.uniform(-.24,.24)),r.uniform(0,TAU),r.uniform(1.2,1.5),r.uniform(.7,1.6),.045,r.uniform(.2,.8),['#7fae4a','#5d9440','#a4b85a'][i%3],4,.3) for i in range(17)]; b.done()
+    for x,z,h in((.08,.05,1.35),(-.16,-.08,1.08)): G('#7a4a24',[C(x,h-.2,z,x+.03,h,z,.05)],'bark',.005,.035,ratio=.4); G('#8fae52',[C(x,0,z,x,h-.2,z,.014)],'skin',.004,.03,ratio=.3)
+def w_fern(): # fern for the foot of a rock
+    CAPT[0]=190; b=Blades(); r=rnd(32); [b.leaf((math.sin(i*2.4)*.06,0,math.cos(i*2.4)*.06),i*2.4+r.uniform(-.3,.3),r.uniform(.7,1.25),r.uniform(.5,.95),r.uniform(.1,.16),1.3,['#4f9a38','#6cb546','#3b8038'][i%3],8,.3,.55) for i in range(12)]; b.done()
+def w_trunk(): # fallen tree nobody woke up
+    CAPT[0]=620; G('#8a6644',[*chain([(-1.5,.3,.12),(-.5,.27,-.04),(.5,.26,.05),(1.4,.2,-.1)],[.36,.32,.28,.2]),C(.2,.35,0,.55,.8,.25,.1,.05),C(-1.5,.2,.1,-1.85,.05,.5,.15,.05),C(-1.5,.3,.1,-1.9,.5,-.25,.14,.04)],'bark',.06,.07,ratio=.25,col2='#4a3423',disp=bump(.04,5)); moss_on([E(-.7,.52,0,.6,.1,.22),E(.75,.45,-.02,.4,.08,.17)],3)
+    [G('#e0b070',[E(-.1+.24*i,.36+.04*(i%2),.27,.12,.035,.1)],'skin',.01,.04,ratio=.3,col2='#a86e3a') for i in range(3)]; mug(-.95,.36,.31,.36,'#8a6644','bark','#4a2a12',.18,.05,'#4a3423',mw=.3,my=-.4)
 def w_plinth(): # stand for the statues
     CAPT[0]=900; lathe([(0,0),(1.9,0),(1.95,.15),(1.75,.3),(1.6,.42),(1.55,1.3),(1.7,1.42),(1.78,1.6),(1.65,1.7),(0,1.72)],'stone','#e8dcc0',seg=8,col2='#b8a47c'); [star(math.sin(i*TAU/8+.39)*1.5,.88,math.cos(i*TAU/8+.39)*1.5,.28,'gold','#ffc93a',.06,(0,i*TAU/8+.39,0)) for i in range(8)]
 def dome(cols,skin,dark,n,sz,seed): # round mass of leaves for the top of the jungle walls
