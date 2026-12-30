@@ -7,7 +7,7 @@ const R = rng(5), perm = Array.from({ length: 256 }, () => R());
 const vn = (x: number, z: number) => { const a = Math.floor(x), b = Math.floor(z), u = sm(0, 1, x - a), v = sm(0, 1, z - b), g = (i: number, j: number) => perm[(i * 57 + j * 131 & 255 + 0) & 255]; return (g(a, b) * (1 - u) + g(a + 1, b) * u) * (1 - v) + (g(a, b + 1) * (1 - u) + g(a + 1, b + 1) * u) * v; };
 /** Smooth value noise, 0..1 */
 export const noise = (x: number, z: number) => vn(x + 100, z + 100) * .6 + vn(x * 2.1 + 40, z * 2.1 + 90) * .28 + vn(x * 4.3 + 7, z * 4.3 + 11) * .12;
-/** Distance to the river as it is drawn: it runs on to the two cups outside the map, round an island of grass in each corner */
+/** Distance to the river as it is drawn: it runs on to the two springs outside the map, round an island of grass in each corner */
 export const riverV = (x: number, z: number) => Math.min(riverD(x, z), Math.max(8.9 - Math.min(Math.hypot(x - 53, z - 53), Math.hypot(x + 53, z + 53)), Math.min(seg(x, z, [44, 44], [60, 60]), seg(x, z, [-44, -44], [-60, -60]))));
 const raw = (x: number, z: number) => {
   const l = laneD(x, z), r = riverV(x, z), b = baseD(x, z); return Math.max(-1.55 * (1 - sm(3.9, 6.2, r)) * sm(3.95, 4.8, l) + 1.05 * (1 - sm(12.9, 14.6, b)) - (x < z ? 1.7 * sm(67, 72, Math.max(-x, z)) : 0), WATER - .42);

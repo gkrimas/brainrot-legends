@@ -188,19 +188,19 @@ def w_tuft_r(): # grass of the deep forest
     CAPT[0]=170; b=Blades(); r=rnd(24); [b.leaf((math.sin(i*2.4)*.2,0,math.cos(i*2.4)*.2),i*2.4,1.3,r.uniform(.35,.62),.045,1.0,['#3f8a6a','#4f86a8','#62a878'][i%3],3,.3) for i in range(12)]; b.done()
 def w_shroom(): CAPT[0]=700; shroom(0,0,.5,.36,'#8a4ae0','#8ffff0'); shroom(.45,.2,.28,.22,'#2f8ae0','#c8ffff'); shroom(-.35,.28,.22,.18,'#e8483a','#ffe9a0')
 # --- the river ---
-def w_cup(): # where the river comes from: the cup of the ballerina, tipped over, not sorry. Opens towards +Z
-    CAPT[0]=7000; R=(1.12,0,0); W='#fffaf0'; at=(0,3.1,-1.2); M=rotm(R); P=lambda x,y,z: tuple(np.array(at)+M@np.array([x,y,z],float)); lathe([(0,-3.0),(1.7,-3.0),(1.9,-2.75),(1.75,-2.5),(2.9,-1.4),(3.7,.6),(3.95,2.6),(3.8,2.75),(3.6,2.6),(3.35,.8),(2.6,-1.0),(0,-1.9)],'plastic',W,at=at,R=R,seg=44,col2='#e8dcc8'); lathe([(3.72,.75),(3.86,.78),(3.98,1.75),(3.86,1.8)],'plastic',AZ,at=at,R=R,seg=44); [lathe([(3.6+.0*k,y-.06),(3.82+.07*k,y),(3.6,y+.06)],'gold','#ffc93a',at=at,R=R,seg=44) for k,y in((-.6,.55),(2.8,2.05))]
-    for i in range(22): a=i*TAU/22; G('#ffc52e',[E(*P(math.sin(a)*3.98,1.27,math.cos(a)*3.98),.22,.22,.22)],'plastic',.01,.12,ratio=.3)
-    G(W,[C(*P(*p),*P(*q),.34) for p,q in zip([(3.6,1.5,0),(4.9,1.3,0),(5.4,.1,0),(4.6,-1.1,0)],[(4.9,1.3,0),(5.4,.1,0),(4.6,-1.1,0),(2.9,-1.1,0)])],'plastic',.2,.13,ratio=.3)
-    for k in(-1,1): e=P(k*1.25,-.1,-3.55); eye(*e,.62,math.pi*0+k*.2,.35,'#5a3418',.6,.3); lid(*e,.62,'#ffd8d0','skin',k*.2,.35,.62,k*-.12); [cone((e[0]+k*(.1+.2*i),e[1]+.5,e[2]+.45),(e[0]+k*(.25+.28*i),e[1]+.95-.08*i,e[2]+.62),.05,'eye','#1a1012',4) for i in range(3)]
-    G('#e8324a',[E(*P(k*.3,-1.45,-2.95),.42,.2,.22) for k in(-1,1)]+[E(*P(0,-1.75,-2.7),.5,.2,.22)],'skin',.06,.1,ratio=.3); G('#a86a36',[E(0,.62,.5,3.0,.3,2.5),E(0,.5,2.4,2.5,.42,1.3),E(0,.1,3.2,2.3,.62,.8)],'skin',.3,.13,ratio=.2,col2='#8a5228'); G('#f6e2c2',[E(math.sin(a)*2.2,.86+.05*(i%2),1.0+math.cos(a)*1.5,.5,.1,.36) for i,a in enumerate([k*.9 for k in range(7)])],'bone',.12,.1,ratio=.25)
-def w_cookie(): # the bank of the river
-    CAPT[0]=420; r=rnd(7); G('#d8964a',[E(0,.0,0,.62,.2,.62)],'peel',.05,.06,ratio=.3,col2='#a8642a',disp=bump(.03,9)); [ball(math.sin(i*2.4)*.13*math.sqrt(i+1),.17,math.cos(i*2.4)*.13*math.sqrt(i+1),.07,'skin','#4a2412',sy=.7,seg=5) for i in range(8)]
-def w_croiss(): # croissant
-    CAPT[0]=700; G('#dc9238',[E(math.sin(a)*.5,.16,math.cos(a)*.5-.2,.13+.13*math.cos(a*.85),.15+.12*math.cos(a*.85),.17+.05*math.cos(a),(0,a,0)) for a in np.linspace(-1.75,1.75,8)],'peel',.05,.045,ratio=.3,col2='#a85c1c'); 
-def w_sugar(): # sugar cube and a marshmallow, both floating
-    CAPT[0]=260; G('#ffffff',[B(0,0,0,.24,.2,.24,.05,(.1,.4,.12))],'stone',.01,.06,ratio=.3,col2='#e8e2dc')
-def w_bean(): CAPT[0]=160; G('#5a2f16',[E(0,0,0,.24,.13,.16)],'skin',.02,.04,ratio=.3,col2='#33180a',cut=[(C(-.3,.14,0,.3,.14,0,.03),.03)])
+def w_spring(): # where the river comes from: a stone shark that never closes its mouth. Opens towards +Z
+    CAPT[0]=4200; c,d='#7f93a2','#4a5b6a'; hole=[(E(0,1.75,2.9,2.75,1.35,2.9,(-.1,0,0)),.12)]; G(c,[C(0,2.2,-4.2,0,2.7,-.6,2.0,3.1),C(0,2.7,-.6,0,3.3,2.5,3.0,1.55),C(0,4.6,-2.6,0,7.4,-4.2,1.0,.12)],'stone',.6,.15,ratio=.2,col2=d,disp=bump(.05,3),cut=hole); G('#e6e2d4',[C(0,.55,-2.4,0,.35,2.9,2.6,2.0)],'stone',.4,.15,ratio=.2,col2='#b8b4a4',cut=hole); G('#c85a6a',[E(0,1.6,.6,2.5,1.2,.9)],'mouth',.1,.14,ratio=.25)
+    for i in range(-4,5): a=i*.25; x,z=math.sin(a)*2.2,1.45+math.cos(a)*2.35; cone((x,2.75-abs(i)*.09,z-.15),(x,1.95-abs(i)*.08,z),.25,'bone','#ffffff',5); (cone((x*.93,.75+abs(i)*.03,z-.1),(x*.93,1.3+abs(i)*.03,z-.02),.2,'bone','#ffffff',5) if abs(i)>2 else 0)
+    for k in(-1,1): eye(k*2.05,3.95,1.35,.52,k*.8,.1,'#1d1a18',.8,.5); lid(k*2.05,3.95,1.35,.52,d,'stone',k*.8,.1,.62,k*.25); [G(d,[E(k*(2.75-.05*i),2.6,-1.0-.55*i,.1,.75,.12)],'stone',.02,.1,ratio=.4) for i in range(3)]
+    G('#37b4c6',[E(0,.62,1.9,2.2,.34,2.2),E(0,.35,3.9,2.1,.45,1.2)],'skin',.3,.13,ratio=.2,col2='#1f8fb0'); G('#f4fffc',[E(math.sin(a)*2.0,.72,3.6+math.cos(a)*1.2,.42,.16,.34) for a in np.linspace(-1.7,1.7,8)],'bone',.12,.1,ratio=.25)
+def w_peb(): # the bank of the river: pale stones, one shell
+    CAPT[0]=300; G('#e4dcc8',[E(-.22,.05,.02,.36,.2,.3,(0,.4,.1)),E(.3,.03,.16,.25,.15,.22,(0,-.5,0)),E(.16,.03,-.28,.2,.12,.19)],'stone',.02,.06,ratio=.3,col2='#a8a294',disp=bump(.02,6)); G('#ffb8a4',[E(.52,.05,-.12,.13,.07,.11)],'bone',.01,.04,ratio=.4)
+def w_ring(): # swimming ring
+    CAPT[0]=420; [G(['#ff7ab0','#ffffff'][i%2],[C(math.sin(a)*.42,.06,math.cos(a)*.42,math.sin(a+.4)*.42,.06,math.cos(a+.4)*.42,.15) for a in(i*TAU/8,i*TAU/8+.38)],'plastic',.02,.05,ratio=.3) for i in range(8)]
+def w_ball(): # beach ball
+    CAPT[0]=420; [lathe([(0,-.36),(.2,-.3),(.33,-.14),(.36,0),(.33,.14),(.2,.3),(0,.36)],'plastic','#ffffff',at=(0,.12,0),seg=12,R=(.5,0,.35))]; R=rotm((.5,0,.35)); [put(np.array([[math.sin(a+q)*r*1.03,y*1.03,math.cos(a+q)*r*1.03] for r,y in((.03,.36),(.2,.3),(.33,.14),(.36,0),(.33,-.14),(.2,-.3),(.03,-.36)) for q in(0,.26,.52)])@R.T+[0,.12,0],np.array([[i*3+k,i*3+k+4,i*3+k+1] if t else [i*3+k,i*3+k+3,i*3+k+4] for i in range(6) for k in(0,1) for t in(0,1)]),'plastic',['#ff4a3a','#2f8fe8','#ffc92e'][n]) for n,a in enumerate((0,2.094,4.189))]
+def w_duck(): # rubber duck that has seen things
+    CAPT[0]=640; G('#ffd22e',[E(0,.1,0,.34,.24,.42),C(0,.2,-.3,0,.36,-.52,.14,.05),E(0,.48,.2,.24,.23,.23),*[E(k*.3,.16,-.04,.08,.14,.24) for k in(-1,1)]],'plastic',.06,.045,ratio=.3,col2='#f0a81a'); G('#ff7a1c',[E(0,.43,.45,.13,.045,.11)],'plastic',.01,.035,ratio=.4); [(ball(k*.11,.55,.38,.075,'eye','#ffffff',seg=7),ball(k*.1,.54,.44,.036,'eye','#120d18',seg=6)) for k in(-1,1)]
 def w_plinth(): # stand for the statues
     CAPT[0]=900; lathe([(0,0),(1.9,0),(1.95,.15),(1.75,.3),(1.6,.42),(1.55,1.3),(1.7,1.42),(1.78,1.6),(1.65,1.7),(0,1.72)],'stone','#e8dcc0',seg=8,col2='#b8a47c'); [star(math.sin(i*TAU/8+.39)*1.5,.88,math.cos(i*TAU/8+.39)*1.5,.28,'gold','#ffc93a',.06,(0,i*TAU/8+.39,0)) for i in range(8)]
 def dome(cols,skin,dark,n,sz,seed): # round mass of leaves for the top of the jungle walls

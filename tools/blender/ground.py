@@ -1,4 +1,4 @@
-"""Tileable ground textures: the sunny coast, the village of logs and the river of cappuccino. python ground.py <out dir> [names]
+"""Tileable ground textures: the sunny coast, the village of logs and the sea water of the river. python ground.py <out dir> [names]
 Each tile is RGBA: colour plus height in alpha (used for blending and relief in the shader)."""
 import numpy as np, sys, os
 from PIL import Image, ImageDraw
@@ -77,8 +77,8 @@ def main(only):
         w=look(np.sin(y*TAU*9),(n1-.5)*.0,(n1-.5)*.35); c=ramp(n1*.45+n2*.25+w*.08+.2,['#d3aa68','#e2be7e','#efd298']); c=c*(.97+.06*n3[...,None])
         def shell(d,x,y,r,i): q=r.uniform(3,8)*SS; k=r.uniform(.6,1); d.ellipse([x-q,y-q*k,x+q,y+q*k],fill=[(250,236,214),(238,160,140),(190,150,110)][i%3])
         a,m=layer(pdraw(shell,34,9)); m=m[...,None]*.85; c=c*(1-m)+a*m; h=.35+.14*w+.2*n2+.2*m[...,0]; save('sand',light(c,blur(h,1.4),3.5,.4),h,2)
-    if want('coffee'): # cappuccino: milk pulled through coffee
-        a,b=noise(2.4,1,9,31),noise(2.4,1,9,32); t=look(noise(1.9,2,40,33),(a-.5)*.7,(b-.5)*.7); t=look(t,(t-.5)*.12,(a-.5)*.2); t=np.clip((t-.5)*1.55+.5,0,1); c=ramp(t,['#6a3a18','#8a5226','#a86c38','#c6935c','#e6c698','#fbeed6']); e,i,d1=cells(420,34,.95,.02); q=np.random.default_rng(35).random(i.max()+1)[i]; bub=np.clip(1-abs(d1-.17-.16*q)/.05,0,1)*(q>.62)*np.clip((t-.45)/.2,0,1); c=c+(.16*bub)[...,None]; save('coffee',c,np.clip(t*.8+.1+bub*.1,0,1),3)
+    if want('water'): # light on the bottom of a shallow sea: a net of bright lines in the height
+        e,_,_=cells(150,31,.95,.09); f=noise(2,1,14,33); g=noise(1.6,3,60,34); net=np.exp(-np.clip(e,0,9)/.1)*(.45+.75*f); c=ramp(g*.6+f*.4,['#1c8fb0','#2fb0c4','#58cdd2'])+(.35*net)[...,None]; save('water',c,np.clip(net+.12*g,0,1),2)
     if want('moss'): # floor of the deep forest
         c=ramp(n1*.65+n2*.35,['#24483e','#315e49','#457452']); c,h=strokes(c,.28+.2*n2,3600,24,5,['#2f5f4c','#3f7556','#558a5a','#2c5a58','#6a9a5c'],lift=.35,curve=1.1,seed=15); c=calm(c,.45)
         def leaf(d,x,y,r,i):

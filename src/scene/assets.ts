@@ -10,7 +10,7 @@ export function release(drop: (id: string) => boolean) { for (const [id, p] of c
 async function retry<A>(f: () => Promise<A>, n = 3): Promise<A> { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= n - 1) throw e; await new Promise(r => setTimeout(r, 400 * (i + 1))); } }
 export const image = (url: string) => retry(() => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.crossOrigin = "anonymous"; i.src = base + url; }));
 export const portrait = (id: string) => `${base}portraits/${id}.webp`;
-export const GROUND = ['grass', 'piazza', 'azul', 'sand', 'coffee', 'moss', 'earth', 'slice'];
+export const GROUND = ['grass', 'piazza', 'azul', 'sand', 'water', 'moss', 'earth', 'slice'];
 /** Colour + height of all ground tiles in one array texture */
 export async function groundTiles(n: number, aniso: number) {
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })!; c.width = c.height = n; const d = new Uint8Array(n * n * 4 * GROUND.length);
